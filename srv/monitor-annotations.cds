@@ -123,6 +123,130 @@ annotate S.Requests with {
   nextStepText       @UI.HiddenFilter;
 };
 
+// Texte zu ID-Feldern (F-31): „Text (Schlüssel)“, Auswahl aus der Codeliste; unbekannte Schlüssel bleiben ohne Text sichtbar
+annotate S.Requests with {
+  title @(
+    Common.Text                    : titleRef.text,
+    Common.TextArrangement         : #TextFirst,
+    Common.ValueListWithFixedValues: true,
+    Common.ValueList               : {
+      CollectionPath: 'Titles',
+      Parameters    : [
+        {
+          $Type            : 'Common.ValueListParameterInOut',
+          LocalDataProperty: title,
+          ValueListProperty: 'code'
+        },
+        {
+          $Type            : 'Common.ValueListParameterDisplayOnly',
+          ValueListProperty: 'text'
+        }
+      ]
+    }
+  );
+  country @(
+    Common.Text                    : countryRef.text,
+    Common.TextArrangement         : #TextFirst,
+    Common.ValueListWithFixedValues: true,
+    Common.ValueList               : {
+      CollectionPath: 'Countries',
+      Parameters    : [
+        {
+          $Type            : 'Common.ValueListParameterInOut',
+          LocalDataProperty: country,
+          ValueListProperty: 'code'
+        },
+        {
+          $Type            : 'Common.ValueListParameterDisplayOnly',
+          ValueListProperty: 'text'
+        }
+      ]
+    }
+  );
+  language @(
+    Common.Text                    : languageRef.text,
+    Common.TextArrangement         : #TextFirst,
+    Common.ValueListWithFixedValues: true,
+    Common.ValueList               : {
+      CollectionPath: 'Languages',
+      Parameters    : [
+        {
+          $Type            : 'Common.ValueListParameterInOut',
+          LocalDataProperty: language,
+          ValueListProperty: 'code'
+        },
+        {
+          $Type            : 'Common.ValueListParameterDisplayOnly',
+          ValueListProperty: 'text'
+        }
+      ]
+    }
+  );
+};
+
+annotate S.ContactPersons with {
+  title @(
+    Common.Text                    : titleRef.text,
+    Common.TextArrangement         : #TextFirst,
+    Common.ValueListWithFixedValues: true,
+    Common.ValueList               : {
+      CollectionPath: 'Titles',
+      Parameters    : [
+        {
+          $Type            : 'Common.ValueListParameterInOut',
+          LocalDataProperty: title,
+          ValueListProperty: 'code'
+        },
+        {
+          $Type            : 'Common.ValueListParameterDisplayOnly',
+          ValueListProperty: 'text'
+        }
+      ]
+    }
+  );
+  language @(
+    Common.Text                    : languageRef.text,
+    Common.TextArrangement         : #TextFirst,
+    Common.ValueListWithFixedValues: true,
+    Common.ValueList               : {
+      CollectionPath: 'Languages',
+      Parameters    : [
+        {
+          $Type            : 'Common.ValueListParameterInOut',
+          LocalDataProperty: language,
+          ValueListProperty: 'code'
+        },
+        {
+          $Type            : 'Common.ValueListParameterDisplayOnly',
+          ValueListProperty: 'text'
+        }
+      ]
+    }
+  );
+};
+
+annotate S.ShipToParties with {
+  country @(
+    Common.Text                    : countryRef.text,
+    Common.TextArrangement         : #TextFirst,
+    Common.ValueListWithFixedValues: true,
+    Common.ValueList               : {
+      CollectionPath: 'Countries',
+      Parameters    : [
+        {
+          $Type            : 'Common.ValueListParameterInOut',
+          LocalDataProperty: country,
+          ValueListProperty: 'code'
+        },
+        {
+          $Type            : 'Common.ValueListParameterDisplayOnly',
+          ValueListProperty: 'text'
+        }
+      ]
+    }
+  );
+};
+
 annotate S.Statuses with {
   code @Common.Text: text  @Common.TextArrangement: #TextFirst;
 };
@@ -141,6 +265,18 @@ annotate S.ReleaseStates with {
 
 annotate S.ReleaseReasons with {
   code @Common.Text: text  @Common.TextArrangement: #TextOnly;
+};
+
+annotate S.Titles with {
+  code @Common.Text: text  @Common.TextArrangement: #TextFirst;
+};
+
+annotate S.Countries with {
+  code @Common.Text: text  @Common.TextArrangement: #TextFirst;
+};
+
+annotate S.Languages with {
+  code @Common.Text: text  @Common.TextArrangement: #TextFirst;
 };
 
 // Geschäftspartner-Wertehilfe (B-05): Nummer mit Name, Debitor, Debitorrolle und Magento-Company zur Auswahl

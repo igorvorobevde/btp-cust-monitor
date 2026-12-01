@@ -149,8 +149,8 @@ Parameter `reason` heißt „Begründung“ (DE) / „Reason“ (EN). War bereit
 `UI.Hidden` am Abschnitt Hauptdaten für `processType = CR_WE`. 04 §3.3.
 **AK:** `CR_WE`-Vorgang zeigt Warenempfänger, Vertriebsdaten, Zuordnung, Protokoll, aber keine Hauptdaten; andere Prozessarten unverändert; OPA grün.
 
-### F-31 Bezeichnung zu ID-Feldern (W-09)
-Codelisten mit Texten (DE/EN) und `Common.Text` für Anrede (Vorgang und Ansprechpartner), Land und Sprache; Land/Sprache als Reuse-Typen aus `@sap/cds/common` (T-02 für diese beiden); Phase 1 mit Beispielwerten in `db/data`. Vertriebsdaten-Codes (Kundengruppe, Verkaufsbüro, Verkäufergruppe, Verkaufsbezirk …) folgen, sobald HYDAC die Werte liefert (F12). 03 §2/§8, 04 §3.3.
+### F-31 Bezeichnung zu ID-Feldern (W-09) — erledigt
+Codelisten `Titles`, `Countries`, `Languages` mit Texten (DE/EN) und `Common.Text` (`#TextFirst`) für Anrede (Vorgang und Ansprechpartner), Land (Vorgang und Warenempfänger) und Sprache (Vorgang und Ansprechpartner) nach dem Muster von `releaseReason`: Felder bleiben `String`, unmanaged Assoziationen `titleRef`/`countryRef`/`languageRef`, keine Integritätsprüfung; **keine** Reuse-Typen aus `@sap/cds/common`, keine Umbenennung (T-02 bleibt offen); Phase 1 mit Beispielwerten in `db/data`, Phase 2 je Backend aus HANA-Codelisten (B-06). Vertriebsdaten-Codes (Kundengruppe, Verkaufsbüro, Verkäufergruppe, Verkaufsbezirk …) folgen, sobald HYDAC die Werte liefert (F12). 03 §2/§8, 04 §3.3.
 **AK:** Anrede zeigt Text und Schlüssel (z. B. „Frau (0002)“), Land und Sprache ebenso; Wertehilfe beim Bearbeiten; unbekannter Schlüssel wird ohne Text angezeigt, nicht abgewiesen; Jest und OPA grün.
 
 ### F-32 „Info Release“ entfernen (W-10) — wartet auf F4

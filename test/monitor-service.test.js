@@ -225,6 +225,35 @@ describe("F-25 release reason", () => {
 	});
 });
 
+describe("F-31 texts for ID fields", () => {
+	const DE = { ...ALICE, headers: { "Accept-Language": "de" } };
+	const expand = "?$select=title,country,language&$expand=titleRef($select=text),countryRef($select=text),languageRef($select=text)"
+		+ ",admin($select=title,language;$expand=titleRef($select=text),languageRef($select=text))";
+
+	test("Anrede, Land, Sprache expand with DE/EN texts on the request and the contact person", async () => {
+		const de = (await GET(url(2, expand), DE)).data;
+		expect([de.titleRef.text, de.countryRef.text, de.languageRef.text]).toEqual(["Firma", "Schweden", "Schwedisch"]);
+		expect([de.admin.titleRef.text, de.admin.languageRef.text]).toEqual(["Frau", "Schwedisch"]);
+		const en = (await GET(url(2, expand), ALICE)).data;
+		expect([en.titleRef.text, en.countryRef.text, en.languageRef.text]).toEqual(["Company", "Sweden", "Swedish"]);
+		expect((await GET(url(8, "/shipTo?$select=country&$expand=countryRef($select=text)"), DE)).data.countryRef.text).toBe("Schweden");
+		const meta = (await GET(`${BASE}/$metadata`, ALICE)).data;
+		expect(meta).toMatch(/Common.Text" Path="titleRef\/text"/);
+		expect(meta).toMatch(/CollectionPath" String="Countries"/);
+	});
+
+	test("texts also on the draft; an unknown key is saved and shown without text", async () => {
+		await edit(6);
+		await patchDraft(6, "", { title: "0099", country: "AT" });
+		await patchDraft(6, "/admin", { title: "0001" });
+		const draft = (await GET(url(6, expand, false), DE)).data;
+		expect(draft).toMatchObject({ title: "0099", titleRef: null, countryRef: { text: "Österreich" } });
+		expect(draft.admin.titleRef.text).toBe("Herr");
+		expect((await activate(6)).status).toBe(200);
+		expect((await GET(url(6, expand), ALICE)).data).toMatchObject({ title: "0099", titleRef: null, countryRef: { text: "Austria" } });
+	});
+});
+
 describe("F-11 value helps", () => {
 	test("SalesOrganizations are distinct and restricted to the user's VKORG", async () => {
 		expect((await GET(`${BASE}/SalesOrganizations`, ALICE)).data.value.map((v) => v.salesOrganization).sort()).toEqual(["0001", "2000", "7050"]);

@@ -102,6 +102,9 @@ entity Requests : cuid, managed {            // managed: createdAt/By, modifiedA
   processTypeRef       : Association to ProcessTypes  on processTypeRef.code  = processType;
   releaseStateRef      : Association to ReleaseStates on releaseStateRef.code = releaseState;
   releaseReasonRef     : Association to ReleaseReasons on releaseReasonRef.code = releaseReason;   // F-25
+  titleRef             : Association to Titles    on titleRef.code    = title;      // F-31
+  countryRef           : Association to Countries on countryRef.code  = country;    // F-31
+  languageRef          : Association to Languages on languageRef.code = language;   // F-31
   // berechnet on-read, read-only, filter-/sortierbar – F-11 (siehe §8)
   statusGroup          : String(10) = status.group;
   statusCriticality    : Integer    = status.criticality;
@@ -148,6 +151,8 @@ entity ContactPersons : cuid {
   language             : String(2);
   telephone            : String(30);
   email                : String(241);
+  titleRef             : Association to Titles    on titleRef.code    = title;      // F-31
+  languageRef          : Association to Languages on languageRef.code = language;   // F-31
 }
 
 entity ShipToParties : cuid {
@@ -168,6 +173,7 @@ entity ShipToParties : cuid {
   city                 : String(40);
   country              : String(3);
   vatNumber            : String(20);
+  countryRef           : Association to Countries on countryRef.code = country;     // F-31
 }
 
 entity LogEntries {
@@ -193,6 +199,9 @@ entity Statuses     { key code : StatusCode;  text : localized String(60); icon 
 entity StatusGroups  { key code : String(10); text : localized String(60); }   // OPEN|ERROR|REJECTED|DONE – Codeliste für den Filter „Statusgruppe“ (F-11)
 entity ReleaseStates { key code : String(12); text : localized String(60); }   // NOT_RELEASED|NOT_REL|AUTOMATIC|MANUAL – Codeliste für die Kopfanzeige „Freigabe“ (F-11)
 entity ReleaseReasons { key code : String(20); text : localized String(60); }  // Freigabegrund, 9 Codes (§8) – F-25
+entity Titles        { key code : String(4);  text : localized String(60); }   // Anrede (0001 Herr, 0002 Frau, 0003 Firma, 0004 Herr und Frau) – F-31
+entity Countries     { key code : String(3);  text : localized String(60); }   // Land (ISO, Beispielwerte) – F-31
+entity Languages     { key code : String(2);  text : localized String(60); }   // Sprache (2-stelliger ISO-Code wie in S/4, z. B. DE, SV) – F-31
 entity ProcessTypes { key code : ProcessType; text : localized String(60); }
 entity Steps        { key code : StepCode;    text : localized String(60); successStatus : StatusCode; errorStatus : StatusCode; input : StepInput; }
 entity ProcessSteps { key source : String(10); key processType : ProcessType; key status : StatusCode; key step : StepCode; }   // nur Mock, nicht exponiert
@@ -250,6 +259,9 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
   @readonly entity StatusGroups  as projection on db.StatusGroups;   // F-11
   @readonly entity ReleaseStates as projection on db.ReleaseStates;  // F-11
   @readonly entity ReleaseReasons as projection on db.ReleaseReasons; // F-25
+  @readonly entity Titles         as projection on db.Titles;         // F-31
+  @readonly entity Countries      as projection on db.Countries;      // F-31
+  @readonly entity Languages      as projection on db.Languages;      // F-31
   @readonly entity BusinessPartners as projection on db.MockBusinessPartners { key businessPartner, name, customer, hasCustomerRole, magentoCompany }; // B-05, Wertehilfe Geschäftspartner
 
   // Wertehilfen (Distinct-Werte, nur Codes) – F-11
@@ -469,11 +481,14 @@ Fiori Elements leitet Farben/Icons aus Kritikalitätswerten (`UI.CriticalityType
 | `Requests.nextStep` | Statusmaschine (virtuell, beim Lesen und in der Aktionsantwort berechnet, §4.1) | Schrittcode nach W-1 oder `null` (W-2); `@UI.Hidden`; `$filter`/`$orderby` → 400 |
 | `Requests.nextStepText` | `nextStep` + `Steps.text` (virtuell) | lokalisierter Schritttext je `Accept-Language`, `null` ohne Empfehlung; `@UI.HiddenFilter`; `$filter`/`$orderby` → 400 |
 | `Requests.processTypeRef` | unmanaged Assoziation auf `ProcessTypes` | Text der Prozessart (`$expand=processTypeRef`), `processType` bleibt Enum |
+| `titleRef`, `countryRef`, `languageRef` an `Requests`, `ContactPersons` (Anrede, Sprache), `ShipToParties` (Land) | unmanaged Assoziationen auf `Titles`, `Countries`, `Languages` (F-31, W-09) | Text zum Schlüssel (`$expand=titleRef`), auch im Entwurf; die Felder bleiben `String` und editierbar, ein unbekannter Schlüssel wird gespeichert und ohne Text angezeigt (keine Integritätsprüfung) |
 | `LogEntries.criticality` | `messageType` (on-read) | S 3, W 2, E/A 1, I 5 |
 
 Alle Elemente sind read-only; Texte folgen `Accept-Language` wie bei den übrigen Codelisten.
 
-**Sprachabdeckung (Phase 1):** Feldbezeichner (`_i18n/i18n*`), Meldungen und `waitingText` (`_i18n/messages*`) sowie die Codelisten `ProcessTypes`, `StatusGroups`, `ReleaseStates` und `ReleaseReasons` gibt es nur in EN und DE. `Statuses` ist zusätzlich in FR/IT, `Steps` in FR/IT/NL/SV gepflegt (übernommen aus dem Customizing). Für jede andere Sprache fällt jeder Text einzeln auf EN zurück; eine Antwort mit `Accept-Language: fr` mischt daher z. B. einen französischen `nextStepText` mit englischem `waitingText` und englischem `releaseReason`-Text. Das ist bekannt: die App ist zweisprachig EN/DE angelegt (CLAUDE.md Regel 4); weitere Sprachen sind ein Backlog-Thema.
+**Sprachabdeckung (Phase 1):** Feldbezeichner (`_i18n/i18n*`), Meldungen und `waitingText` (`_i18n/messages*`) sowie die Codelisten `ProcessTypes`, `StatusGroups`, `ReleaseStates`, `ReleaseReasons`, `Titles`, `Countries` und `Languages` gibt es nur in EN und DE. `Statuses` ist zusätzlich in FR/IT, `Steps` in FR/IT/NL/SV gepflegt (übernommen aus dem Customizing). Für jede andere Sprache fällt jeder Text einzeln auf EN zurück; eine Antwort mit `Accept-Language: fr` mischt daher z. B. einen französischen `nextStepText` mit englischem `waitingText` und englischem `releaseReason`-Text. Das ist bekannt: die App ist zweisprachig EN/DE angelegt (CLAUDE.md Regel 4); weitere Sprachen sind ein Backlog-Thema.
+
+**Anrede, Land, Sprache (F-31, W-09):** Phase 1 mit Beispielwerten in `db/data` (alle Schlüssel der Testdaten plus gängige Werte). Phase 2: die Werte je Backend-System kommen aus HANA-Codelisten, die mit B-06 gepflegt werden – nicht zur Laufzeit aus S/4. Die Codelisten der Vertriebsdaten (Kundengruppe, Verkaufsbüro, Verkäufergruppe, Verkaufsbezirk …) folgen, sobald HYDAC die Werte liefert (F12).
 
 **Freigabegründe (`ReleaseReasons`, W-7)** – je ein Code pro Zweig der Freigabeprüfung (01 §4) plus manuelle Freigabe:
 
@@ -496,7 +511,8 @@ Alle Elemente sind read-only; Texte folgen `Accept-Language` wie bei den übrige
 | Feldbezeichner (`Common.Label`) aller Elemente und Aktionsparameter | `@title: '{i18n>field.*}'` / `'{i18n>param.*}'` | `_i18n/i18n.properties` (EN), `_i18n/i18n_de.properties`; `$metadata` folgt `Accept-Language` |
 | Aktionsbezeichner | `{i18n>action.*}` (Layout-Annotation in der App referenziert sie) | dieselben Bundles |
 | Status-/Statusgruppen-/Prozessart-/Freigabetext | `Common.Text` + `TextArrangement #TextOnly` auf `status_code`, `statusGroup`, `processType`, `releaseState`, `releaseReason` | `Statuses.text`, `StatusGroups.text` (über `status/groupRef`, unmanaged Assoziation `Statuses.groupRef`), `ProcessTypes.text` (über `processTypeRef`), `ReleaseStates.text` (über `releaseStateRef`), `ReleaseReasons.text` (über `releaseReasonRef`) |
-| Wertehilfen mit festen Werten | `Common.ValueListWithFixedValues` + `Common.ValueList` auf `status_code`, `processType`, `statusGroup`, `releaseReason` | `Statuses`, `ProcessTypes`, `StatusGroups`, `ReleaseReasons` |
+| Anrede-/Land-/Sprachtext | `Common.Text` + `TextArrangement #TextFirst` („Firma (0003)“) auf `title`, `country`, `language` (Vorgang), `title`, `language` (Ansprechpartner), `country` (Warenempfänger) | `Titles.text`, `Countries.text`, `Languages.text` (über `titleRef`, `countryRef`, `languageRef`) – F-31 |
+| Wertehilfen mit festen Werten | `Common.ValueListWithFixedValues` + `Common.ValueList` auf `status_code`, `processType`, `statusGroup`, `releaseReason`, `title`, `country`, `language` | `Statuses`, `ProcessTypes`, `StatusGroups`, `ReleaseReasons`, `Titles`, `Countries`, `Languages` |
 | Wertehilfen VKORG / Quelle | `Common.ValueList` auf `salesOrganization`, `source` | `SalesOrganizations`, `Sources` (§3) |
 | Wertehilfe Geschäftspartner (B-05) | `Common.ValueList` auf dem Parameter `businessPartner` von `assignExistingCustomer` und `changeCustomerAssignment` (InOut `businessPartner`, Anzeige Name, Debitor, Debitorrolle, Magento-Company); `BusinessPartners` mit `@cds.search` auf Nummer, Name, Debitor | `BusinessPartners` (Phase 1: Mock-BPs; Phase 2: Abfrage über `API_BUSINESS_PARTNER` des Backends des Vorgangs plus lokale Magento-Zuordnung, gleiche Elemente, [10](10_s4_schnittstelle.md) §3.1). Alle Benutzer dürfen lesen (Stammdaten, keine VKORG-Einschränkung); Prüfung der Eingabe bleibt im Schritt (`BP_NOT_FOUND`, `BP_NOT_CUSTOMER`) |
 | Volltextsuche | `@cds.search: { name, name2, magentoCompany }` | `$search` der Liste |

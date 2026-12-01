@@ -16,7 +16,7 @@ Status: **entschieden** = im Workshop festgelegt · **offen** = Rückfrage an HY
 | W-06 | Neukunden: 5 Optionen; statt „Zuordnung ändern“/„Umwandeln in Neukunde“ gibt es „Dublette“, danach ist der Vorgang ein Bestandskunde. | entschieden | Vorhanden (CHNG_OLD → `CH_DEB`/130). | – |
 | W-07 | Freigabe: „Freigeben“ und „Ablehnen“; Ablehnen wie „Anfrage ablehnen“ mit Begründung. | entschieden | Vorhanden (dieselbe Aktion `rejectRequest`). | – |
 | W-08 | Lieferadressen: Bereich Kunde (Hauptdaten) entfällt. | entschieden | `UI.Hidden` am Abschnitt. | F-30 |
-| W-09 | Alle ID-Felder zeigen zusätzlich die Bezeichnung (z. B. Anrede 0002 mit Text). | entschieden (Felder und Werte: F12) | Codelisten + `Common.Text` (Vertragsänderung, bündelt T-02). | F-31 |
+| W-09 | Alle ID-Felder zeigen zusätzlich die Bezeichnung (z. B. Anrede 0002 mit Text). | entschieden (Felder und Werte: F12) | Codelisten + `Common.Text` (Vertragsänderung). Anrede/Land/Sprache umgesetzt mit F-31 (ohne Reuse-Typen, T-02 bleibt offen); Vertriebsdaten folgen mit F12. | F-31 |
 | W-10 | „Info Release“ wird aus der Anzeige entfernt. | entschieden (welches Element: F4) | Spalte und/oder Feldgruppe entfernen. | F-32 |
 | W-11 | Lieferadressen: „Assign“ heißt „Duplicate“ und öffnet eine Auswahltabelle mit hervorgehobenen SAP-Treffern. | entschieden (Details: F9) | Neuer Schritt für `CR_WE` (heute gibt es keinen Zuordnungsschritt), neue Aktion und Status. | F-33 |
 | W-12 | Rollen: Freigabe-Rolle hat alle Funktionen, zweite Rolle nur Anlegen und Verknüpfen. | offen (F2) | Rollen-/Berechtigungsänderung (`xs-security.json`). | F-34 |

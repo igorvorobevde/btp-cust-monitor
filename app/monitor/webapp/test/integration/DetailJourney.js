@@ -24,12 +24,13 @@ sap.ui.define(["sap/ui/test/opaQunit"], function (opaTest) {
 				Then.iTeardownMyApp();
 			});
 
-			opaTest("#13 shows the clarification strip, contact section visible", function (Given, When, Then) {
+			opaTest("#13 shows the clarification strip, contact section visible, Anrede as text and key", function (Given, When, Then) {
 				Given.iStartMyApp(active(13));
 				Then.onTheDetail.iSeeThisPage();
 				Then.onTheDetail.iSeeTheClarificationStrip("In Klärung");
 				Then.onTheDetail.iSeeSectionWithTitle("Contact Person");
 				Then.onTheDetail.iSeeSectionWithTitle("Main Data");
+				Then.onTheDetail.onForm({ section: "MainSection", fieldGroup: "MainName" }).iCheckField({ property: "title" }, "Company (0003)"); // F-31: text and key
 				Then.onTheDetail.iDoNotSeeSectionWithTitle("Ship-To Party");
 				Then.iTeardownMyApp();
 			});

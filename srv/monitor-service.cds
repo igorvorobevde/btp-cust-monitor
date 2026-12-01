@@ -146,6 +146,16 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
   @readonly
   entity ReleaseReasons as projection on db.ReleaseReasons;
 
+  // Codelisten zu ID-Feldern (F-31); Phase 2: je Backend in HANA gepflegt (B-06)
+  @readonly
+  entity Titles         as projection on db.Titles;
+
+  @readonly
+  entity Countries      as projection on db.Countries;
+
+  @readonly
+  entity Languages      as projection on db.Languages;
+
   // Wertehilfe Geschäftspartner für CHNG_OLD/CNG_DEBI (B-05); Phase 1 aus den Mock-BPs, Phase 2 aus S/4 (Replik oder Remote)
   @readonly
   @cds.search: { businessPartner, name, customer }

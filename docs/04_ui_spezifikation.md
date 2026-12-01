@@ -98,10 +98,10 @@ Anzeige über `UI.Facets`; Felder als `UI.FieldGroup`s, Kind-Entitäten über di
 
 | Abschnitt | Sichtbar | Felder (ro = nie editierbar) |
 |---|---|---|
-| Hauptdaten (Gruppen Name, Adresse, Kommunikation, Steuerdaten) | `processType ≠ CR_WE` (F-30, W-08) | Anrede, Name 1–4; Straße, Hausnummer, Straße 4/5, PLZ, Ort, Land; Sprache, Telefon, E-Mail; USt-IdNr., Steuernummer 2, Suchbegriff 2, Branche, DUNS – alle editierbar |
-| Ansprechpartner (`admin`) | `processType ≠ CR_WE` (`UI.Hidden`-Ausdruck) | ro: AP-Nummer, GP, Magento-Customer; editierbar: Webshop-Rolle, Anrede, Vorname, Nachname, Funktion, Abteilung, Sprache, Telefon, E-Mail |
+| Hauptdaten (Gruppen Name, Adresse, Kommunikation, Steuerdaten) | `processType ≠ CR_WE` (F-30, W-08) | Anrede, Name 1–4; Straße, Hausnummer, Straße 4/5, PLZ, Ort, Land; Sprache, Telefon, E-Mail; USt-IdNr., Steuernummer 2, Suchbegriff 2, Branche, DUNS – alle editierbar; Anrede, Land, Sprache als „Text (Schlüssel)“ mit Auswahlliste (F-31) |
+| Ansprechpartner (`admin`) | `processType ≠ CR_WE` (`UI.Hidden`-Ausdruck) | ro: AP-Nummer, GP, Magento-Customer; editierbar: Webshop-Rolle, Anrede, Vorname, Nachname, Funktion, Abteilung, Sprache, Telefon, E-Mail; Anrede und Sprache als „Text (Schlüssel)“ (F-31) |
 | Vertriebsdaten (`salesData`) | immer | ro: VKORG; editierbar: Vertriebsweg, Sparte, Verkäufergruppe, Verkaufsbüro, Kundengruppe, Verkaufsbezirk, Incoterms 1/2 |
-| Warenempfänger (`shipTo`) | `processType = CR_WE` | ro: WE-Nummer, GP, Magento-Address, Adresse in Auftrag verwendet; editierbar: Name 1–4, Straße, Hausnummer, Straße 4/5, PLZ, Ort, Land, USt-IdNr. |
+| Warenempfänger (`shipTo`) | `processType = CR_WE` | ro: WE-Nummer, GP, Magento-Address, Adresse in Auftrag verwendet; editierbar: Name 1–4, Straße, Hausnummer, Straße 4/5, PLZ, Ort, Land, USt-IdNr.; Land als „Text (Schlüssel)“ (F-31) |
 | Zuordnung (Gruppen SAP-Nummern, Magento, Freigabe) | immer | alle ro: Debitor, GP, Warenempfänger, AP-Nummer; Magento-Company/-Customer/-Address, Quelle; Freigabeverfahren, Freigabegrund (Text aus `ReleaseReasons`), Freigabelimit (mit Währung, leer ohne Limit), freigegeben von/am |
 | Protokoll (`log`) | immer | Tabelle: Typ (Icon mit Kritikalität), Zeitpunkt, Benutzer, Schritt, Meldung, Feld, alter/neuer Wert; neueste zuerst (`PresentationVariant#Log`) |
 
@@ -143,4 +143,4 @@ Kein Formatter: Farben und Icons kommen aus `statusCriticality` / `Statuses.crit
 
 ## 7. Nicht im Umfang Phase 1
 
-Anzeige des GP in S/4, Wertehilfen für Land/Sprache/GP/Vertriebsdaten (Phase 2, B-05), Delta-Ansicht des Original-Payloads, Excel-Export, Varianten (Variantenmanagement bewusst aus), Key-User-Adaption (Phase 3 mit Work Zone).
+Anzeige des GP in S/4, Wertehilfen für Vertriebsdaten (F12; Anrede/Land/Sprache seit F-31, GP seit B-05), Delta-Ansicht des Original-Payloads, Excel-Export, Varianten (Variantenmanagement bewusst aus), Key-User-Adaption (Phase 3 mit Work Zone).
