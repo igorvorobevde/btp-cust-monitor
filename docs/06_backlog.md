@@ -141,8 +141,8 @@ RESET löscht `inClarification` und `clarificationComment`; CLARIFY wird in alle
 `completeManually(comment : String(100))`, optional (Annahme zu F5), mehrzeilig; der Parameterdialog ersetzt die Bestätigung (`Common.IsActionCritical` und Bestätigungstext entfallen); Kommentar im Protokolleintrag. Keine Notification, kein SAP-Aufruf. 03 §3/§5, 04 §4.2, 10 §6.
 **AK:** `completeManually` ohne Kommentar → 998 wie bisher; mit Kommentar → Protokolleintrag enthält den Text; > 100 Zeichen → 400; Dialog zeigt das Kommentarfeld; Jest und OPA grün.
 
-### F-29 Beschriftung Ablehnungsgrund (W-04)
-Parameter `reason` heißt „Begründung“ (DE) / „Reason“ (EN).
+### F-29 Beschriftung Ablehnungsgrund (W-04) — erledigt
+Parameter `reason` heißt „Begründung“ (DE) / „Reason“ (EN). War bereits so (`param.reason` in `_i18n`), keine Codeänderung.
 **AK:** Dialog „Anfrage ablehnen“ zeigt das Pflichtfeld „Begründung“.
 
 ### F-30 Lieferadressen ohne Abschnitt Hauptdaten (W-08)
