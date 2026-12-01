@@ -133,7 +133,7 @@ Fünf Sichten als Registerkarten mit Zählern (`views`, `showCounts`, je Registe
 
 Reihenfolge: F-27 bis F-31 sind entschieden und ohne Antwort umsetzbar; F-32 bis F-38 warten auf die genannte Rückfrage (F… = HYDAC, T… = TechDivision, S… = SAP-Prüfung, [13](13_workshop_anforderungen.md) §3–§5).
 
-### F-27 Klärung nach „Erneut bearbeiten“ (W-01)
+### F-27 Klärung nach „Erneut bearbeiten“ (W-01) — erledigt
 RESET löscht `inClarification` und `clarificationComment`; CLARIFY wird in allen offenen Status ohne Fehler der Firmenvorgänge angeboten (000, 110, 120, 130), solange der Vorgang nicht in Klärung ist (Annahme zu F1). 01 §6.3, 03 §4/§5.2, 04 §2.1.
 **AK:** abgelehnter oder erledigter `CH_DEB` in Klärung → `reset` → `inClarification = false`, `canClarify = true`; `CR_DEB` ohne Debitor → `reset` → 120 mit `canClarify = true`; `clarify` in 110 und 130 möglich; in 140/150/160 und 010 weiterhin nicht; Jest grün.
 

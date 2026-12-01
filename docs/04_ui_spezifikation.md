@@ -49,7 +49,7 @@ Der Filterzustand bleibt beim Wechsel Liste ↔ Detail erhalten (FE-App-State).
 |---|---|---|
 | Meine Arbeit (`MyWork`, initial) | `statusGroup` in (OPEN, ERROR) | offene und fehlerhafte Vorgänge – Arbeitsvorrat aller |
 | Fehler (`Error`) | `statusGroup` = ERROR | Vorgänge, die repariert werden müssen |
-| Klärung (`Clarification`) | `inClarification` = true und `statusGroup` in (OPEN, ERROR) | Vorgänge in Klärung; nur offene/fehlerhafte, weil in Phase 1 nichts das Kennzeichen löscht (S/4-Regel) |
+| Klärung (`Clarification`) | `inClarification` = true und `statusGroup` in (OPEN, ERROR) | Vorgänge in Klärung; nur offene/fehlerhafte; das Kennzeichen löscht nur „Erneut bearbeiten“ (RESET, F-27), ein abgeschlossener Vorgang kann es also noch tragen |
 | Freigabe (`Release`) | `released` = false und `statusGroup` = OPEN | Freigabe-Arbeitsvorrat (wer nicht freigeben darf, sieht keine unfreigegebenen Vorgänge → Zähler 0) |
 | Alle (`All`) | – | alle sichtbaren Vorgänge |
 

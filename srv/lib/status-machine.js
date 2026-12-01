@@ -10,6 +10,8 @@ const { StepError, ErrorCodes } = require("./errors");
 const TEXT_MAX_LENGTH = 100;
 const DESTRUCTIVE_STEPS = new Set(["REJECT", "RESET"]);
 const SPECIAL_STEPS = { RESET: "RESET", RELEASE: "RELEASE", CLARIFY: "CLARIFY" };
+/** Offene Status ohne Fehler, in denen „In Klärung“ angeboten wird (F-27, W-01) */
+const CLARIFY_STATUSES = new Set(["000", "110", "120", "130"]);
 /** Empfehlungsreihenfolge (W-1): Freigabe, dann Happy-Path-Schritte, dann Dublettenauflösung; Korrekturschritte nie */
 const STEP_PRIORITY = ["RELEASE", "CREATE", "CREATE_WE", "AP_MODIFY", "CHNG_OLD", "CNG_DEBI", "CNG_NEW"];
 
@@ -86,7 +88,7 @@ function availableStepCodes(request, processSteps, roles) {
 		return roles.isReleaser ? [SPECIAL_STEPS.RELEASE, "REJECT"] : ["REJECT"];
 	}
 	const codes = [];
-	if (status === "000" && !request.inClarification) {
+	if (CLARIFY_STATUSES.has(status) && !request.inClarification) {
 		codes.push(SPECIAL_STEPS.CLARIFY);
 	}
 	processSteps
@@ -244,6 +246,8 @@ function executeStep(step, request, params, ctx) {
 			} else {
 				rc.status_code = "000";
 			}
+			// F-27 (W-01): erneut bearbeiten beginnt ohne Klärung
+			Object.assign(rc, { inClarification: false, clarificationComment: null });
 			msg("S", "LOG_RESET");
 			break;
 		}

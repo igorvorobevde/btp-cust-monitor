@@ -383,7 +383,7 @@ describe("F-13 step actions per process type", () => {
 	test("CR_DEB: manually completed 998 without Debitor → reset → CR_DEB/120, not CH_DEB without customer (R-17)", async () => {
 		const { data } = await invoke(22, "reset");
 		expect(data).toMatchObject({ processType: "CR_DEB", status_code: "120", customer: null });
-		expect(await flags(22)).toEqual(only("canCreateCustomer", "canReject", "canCompleteManually", "canAssignExistingCustomer"));
+		expect(await flags(22)).toEqual(only("canClarify", "canCreateCustomer", "canReject", "canCompleteManually", "canAssignExistingCustomer"));
 	});
 });
 
@@ -437,6 +437,16 @@ describe("F-13 special functions", () => {
 		const { data } = await invoke(1, "clarify", { comment: "Rückfrage USt-IdNr." });
 		expect(data).toMatchObject({ inClarification: true, clarificationComment: "Rückfrage USt-IdNr." });
 		expect((await flags(1)).canClarify).toBe(false);
+	});
+
+	test("F-27: clarify in 110 and 130, not in 140; reset of a CH_DEB in clarification clears it and offers clarify again", async () => {
+		expect((await invoke(5, "clarify", { comment: "130" })).data.inClarification).toBe(true);
+		expect((await invoke(16, "clarify", { comment: "Falscher Debitor?" })).data.inClarification).toBe(true);
+		expect((await failure(invoke(17, "clarify", { comment: "140" }))).data.error.code).toBe("STEP_NOT_ALLOWED");
+		await invoke(16, "completeManually");
+		const { data } = await invoke(16, "reset");
+		expect(data).toMatchObject({ processType: "CH_DEB", status_code: "000", inClarification: false, clarificationComment: null });
+		expect((await flags(16)).canClarify).toBe(true);
 	});
 
 	test("rejectRequest text too long → INPUT_TOO_LONG; not allowed step → STEP_NOT_ALLOWED", async () => {
@@ -673,7 +683,7 @@ describe("Demo data (#14–#26)", () => {
 	});
 
 	test("#15 CR_DEB 120 offers createCustomer / assignExistingCustomer", async () => {
-		expect(await flags(15)).toEqual(only("canCreateCustomer", "canAssignExistingCustomer", "canCompleteManually", "canReject"));
+		expect(await flags(15)).toEqual(only("canClarify", "canCreateCustomer", "canAssignExistingCustomer", "canCompleteManually", "canReject"));
 	});
 
 	test("#17 modifyContact fails again (admin name contains 'Fehler') → 140", async () => {

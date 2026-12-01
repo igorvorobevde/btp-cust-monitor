@@ -272,12 +272,12 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
 
 ## 4. Aktionsverfügbarkeit (`can*`-Flags)
 
-Das Backend liefert je Vorgang und Benutzer ein virtuelles Flag pro Schrittaktion (`canRelease`, `canReject`, …, siehe Tabelle in §5). Fiori Elements bindet die Flags über `Core.OperationAvailable`; die UI rechnet nichts (CLAUDE.md Regel 5). Logik identisch Altsystem `get_functions`:
+Das Backend liefert je Vorgang und Benutzer ein virtuelles Flag pro Schrittaktion (`canRelease`, `canReject`, …, siehe Tabelle in §5). Fiori Elements bindet die Flags über `Core.OperationAvailable`; die UI rechnet nichts (CLAUDE.md Regel 5). Logik wie Altsystem `get_functions`, Abweichung in Punkt 3 (W-01):
 
 0. Ohne Rolle `MonitorEditor` → alle Flags `false`.
 1. Status 8xx/9xx → nur `canReset`.
 2. Nicht freigegeben → nur `canRelease` (nur mit Rolle `MonitorReleaser`), `canReject`.
-3. Status 000 und nicht in Klärung → `canClarify`.
+3. Status 000, 110, 120 oder 130 (offen ohne Fehler) und nicht in Klärung → `canClarify` (F-27; Altsystem nur 000).
 4. Plus alle `ProcessSteps` für (source, processType, status).
 5. Entwürfe und aktive Vorgänge, für die ein Entwurf existiert → alle Flags `false` (Schritte und Bearbeitung schließen sich aus, §6).
 
@@ -355,6 +355,7 @@ Siehe [01_fachkonzept.md §6](01_fachkonzept.md#6-schritte). Zusätzlich im Mock
 
 - **CNG_NEW** führt die Freigabeprüfung erneut aus (07 R-02). Ergebnis kann `released = false` sein; `releaseReason` und `releaseLimit` werden mit dem Ergebnis der Prüfung überschrieben (F-25).
 - **RELEASE** setzt `released = true`, `releaseProcedure = MANUAL`, `releaseReason = MANUAL`, `releasedBy/At`; `releaseLimit` bleibt unverändert (zeigt weiter das Limit, das die manuelle Freigabe erforderte). Eine Änderung nur von `releaseReason` zählt nicht als Zustandsänderung für `waitingSince`.
+- **RESET** setzt zusätzlich `inClarification = false` und `clarificationComment = null`; danach ist `canClarify` wieder möglich (F-27, W-01).
 - **CHNG_OLD** prüft wie CNG_DEBI die bestehende Magento-Zuordnung (07 R-06).
 - Jeder Schritt schreibt mindestens einen Logeintrag und aktualisiert `modifiedAt/By`.
 - Jeder Schritt, der Status, Klärung oder Freigabe ändert (`status_code`, `inClarification`, `released`), setzt `waitingSince` auf den Ausführungszeitpunkt (= neues `modifiedAt`). Ein Schritt ohne Zustandsänderung (z. B. CREATE 150 → 150 bei erneutem Fehler) und die Draft-Aktivierung lassen `waitingSince` unverändert (F-24).

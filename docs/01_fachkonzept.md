@@ -134,9 +134,9 @@ Werden zusätzlich zu 6.2 angeboten (Reihenfolge der Prüfung):
 
 | Funktion | Angeboten wenn | Wirkung |
 |---|---|---|
-| `RESET` – Erneut bearbeiten | Status 8xx/9xx (dann **nur** RESET) | Mappings löschen; `CR_DEB` → `CH_DEB`/000; `CR_WE` → 010; sonst 000. Sonderfall: `CR_DEB` **ohne Debitor** → `CR_DEB`/120 (Altsystem nur bei abgelehnten; die Neuentwicklung auch bei manuell erledigten, R-17 in [07](07_anforderungen_aus_altsystem.md)) |
+| `RESET` – Erneut bearbeiten | Status 8xx/9xx (dann **nur** RESET) | Mappings löschen; `CR_DEB` → `CH_DEB`/000; `CR_WE` → 010; sonst 000. Sonderfall: `CR_DEB` **ohne Debitor** → `CR_DEB`/120 (Altsystem nur bei abgelehnten; die Neuentwicklung auch bei manuell erledigten, R-17 in [07](07_anforderungen_aus_altsystem.md)). **Abweichung vom Altsystem:** löscht Klärungskennzeichen und -kommentar, damit „In Klärung“ wieder angeboten wird (W-01 in [13](13_workshop_anforderungen.md)) |
 | `RELEASE` – Freigeben | nicht freigegeben (dann **nur** RELEASE + REJECT) | Bestätigung; freigegeben mit `RELPROC = MANUAL` |
-| `CLARIFY` – In Klärung | Status 000 und noch nicht in Klärung | Pflichtkommentar; Kennzeichen setzen; Status bleibt |
+| `CLARIFY` – In Klärung | offener Status ohne Fehler (000, 110, 120, 130) und noch nicht in Klärung – **Abweichung vom Altsystem** (dort nur 000), W-01 in [13](13_workshop_anforderungen.md) | Pflichtkommentar; Kennzeichen setzen; Status bleibt |
 
 ### 6.4 Verarbeitung je Schritt
 
