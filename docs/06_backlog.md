@@ -145,7 +145,7 @@ RESET löscht `inClarification` und `clarificationComment`; CLARIFY wird in alle
 Parameter `reason` heißt „Begründung“ (DE) / „Reason“ (EN). War bereits so (`param.reason` in `_i18n`), keine Codeänderung.
 **AK:** Dialog „Anfrage ablehnen“ zeigt das Pflichtfeld „Begründung“.
 
-### F-30 Lieferadressen ohne Abschnitt Hauptdaten (W-08)
+### F-30 Lieferadressen ohne Abschnitt Hauptdaten (W-08) — erledigt
 `UI.Hidden` am Abschnitt Hauptdaten für `processType = CR_WE`. 04 §3.3.
 **AK:** `CR_WE`-Vorgang zeigt Warenempfänger, Vertriebsdaten, Zuordnung, Protokoll, aber keine Hauptdaten; andere Prozessarten unverändert; OPA grün.
 

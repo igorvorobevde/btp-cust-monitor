@@ -98,7 +98,7 @@ Anzeige über `UI.Facets`; Felder als `UI.FieldGroup`s, Kind-Entitäten über di
 
 | Abschnitt | Sichtbar | Felder (ro = nie editierbar) |
 |---|---|---|
-| Hauptdaten (Gruppen Name, Adresse, Kommunikation, Steuerdaten) | immer | Anrede, Name 1–4; Straße, Hausnummer, Straße 4/5, PLZ, Ort, Land; Sprache, Telefon, E-Mail; USt-IdNr., Steuernummer 2, Suchbegriff 2, Branche, DUNS – alle editierbar |
+| Hauptdaten (Gruppen Name, Adresse, Kommunikation, Steuerdaten) | `processType ≠ CR_WE` (F-30, W-08) | Anrede, Name 1–4; Straße, Hausnummer, Straße 4/5, PLZ, Ort, Land; Sprache, Telefon, E-Mail; USt-IdNr., Steuernummer 2, Suchbegriff 2, Branche, DUNS – alle editierbar |
 | Ansprechpartner (`admin`) | `processType ≠ CR_WE` (`UI.Hidden`-Ausdruck) | ro: AP-Nummer, GP, Magento-Customer; editierbar: Webshop-Rolle, Anrede, Vorname, Nachname, Funktion, Abteilung, Sprache, Telefon, E-Mail |
 | Vertriebsdaten (`salesData`) | immer | ro: VKORG; editierbar: Vertriebsweg, Sparte, Verkäufergruppe, Verkaufsbüro, Kundengruppe, Verkaufsbezirk, Incoterms 1/2 |
 | Warenempfänger (`shipTo`) | `processType = CR_WE` | ro: WE-Nummer, GP, Magento-Address, Adresse in Auftrag verwendet; editierbar: Name 1–4, Straße, Hausnummer, Straße 4/5, PLZ, Ort, Land, USt-IdNr. |

@@ -163,9 +163,9 @@ Werden zusätzlich zu 6.2 angeboten (Reihenfolge der Prüfung):
 
 ## 7. Bearbeitung der Daten
 
-- Bearbeitbar: Hauptdaten, Admin/Ansprechpartner, Vertriebsdaten, Warenempfänger (nur `CR_WE`).
+- Bearbeitbar: Hauptdaten (nicht bei `CR_WE`), Admin/Ansprechpartner, Vertriebsdaten, Warenempfänger (nur `CR_WE`).
 - Speichern protokolliert jede Feldänderung (Feld, alter Wert, neuer Wert).
-- Admin-Block nicht bei `CR_WE`, Warenempfänger-Block nur bei `CR_WE`.
+- Hauptdaten- und Admin-Block nicht bei `CR_WE` (Hauptdaten: Abweichung vom Altsystem, W-08 in [13](13_workshop_anforderungen.md)), Warenempfänger-Block nur bei `CR_WE`.
 
 ## 8. Protokoll
 

@@ -361,13 +361,17 @@ annotate service.Requests with @(
     {Value: modifiedAt}
   ]},
 
-  // Abschnitte: Ansprechpartner nur bei Prozessart ≠ CR_WE, Warenempfänger nur bei CR_WE (UI.Hidden-Ausdruck, S4)
+  // Abschnitte: Hauptdaten und Ansprechpartner nur bei Prozessart ≠ CR_WE (F-30), Warenempfänger nur bei CR_WE (UI.Hidden-Ausdruck, S4)
   UI.Facets                    : [
     {
-      $Type : 'UI.CollectionFacet',
-      ID    : 'MainSection',
-      Label : '{i18n>section.main}',
-      Facets: [
+      $Type        : 'UI.CollectionFacet',
+      ID           : 'MainSection',
+      Label        : '{i18n>section.main}',
+      @UI.Hidden: {$edmJson: {$Eq: [
+        {$Path: 'processType'},
+        'CR_WE'
+      ]}},
+      Facets       : [
         {
           $Type : 'UI.ReferenceFacet',
           ID    : 'MainName',
