@@ -69,10 +69,11 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
     @Core.OperationAvailable: ( :in.canConvertToNewCustomer )
     action convertToNewCustomer(in : $self) returns Requests;
 
-    /** MANUAL_OK – Manuell erledigen */
-    @Common.IsActionCritical
+    /** MANUAL_OK – Manuell erledigen (Kommentar optional, max. 100 Zeichen; der Parameterdialog ersetzt die Bestätigung) */
     @Core.OperationAvailable: ( :in.canCompleteManually )
-    action completeManually(in : $self) returns Requests;
+    action completeManually(in : $self,
+                            @title: '{i18n>param.comment}' @UI.MultiLineText
+                            comment : String(100)) returns Requests;
 
     /** CHNG_OLD – Dublette: bestehenden Debitor zuordnen (Rückfrage bei fremder Magento-Company) */
     @Core.OperationAvailable: ( :in.canAssignExistingCustomer )

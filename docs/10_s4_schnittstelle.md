@@ -96,6 +96,7 @@ Backend-Registry (Konfiguration, kein Code): `backendSystem` → Destination S/4
 |---|---|---|
 | `ZEC_CUST_POPUP_DECLINE` (Ablehnungsgrund) | Parameter `reason` (Pflicht, ≤ 100 Zeichen, Original-Schreibweise, R-14) | REJECT |
 | `POPUP_GET_VALUES*` (Klärungskommentar) | Parameter `comment` (Pflicht, ≤ 100 Zeichen) | CLARIFY |
+| – (neu, W-03) | Parameter `comment` (optional, ≤ 100 Zeichen), nur Protokoll; keine Notification, kein S/4-Aufruf | MANUAL_OK |
 | `POPUP_GET_VALUES*` (Geschäftspartner) | Parameter `businessPartner` (Pflicht) | CHNG_OLD, CNG_DEBI |
 | `POPUP_TO_CONFIRM` (Rückfrage) | Strict Handling: 412 `CONFIRM_REQUIRED`, Wiederholung ohne `Prefer`-Header | CHNG_OLD, CNG_DEBI (E-09: auch CREATE / CREATE_WE / AP_MODIFY) |
 

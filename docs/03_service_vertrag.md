@@ -232,7 +232,7 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
     @Common.IsActionCritical @Core.OperationAvailable: ( :in.canConvertToNewCustomer )
     action convertToNewCustomer(in : $self) returns Requests;                                           // CNG_NEW
     @Common.IsActionCritical @Core.OperationAvailable: ( :in.canCompleteManually )
-    action completeManually(in : $self) returns Requests;                                               // MANUAL_OK
+    action completeManually(in : $self, @UI.MultiLineText comment : String(100)) returns Requests;       // MANUAL_OK (comment optional, F-28)
     @Core.OperationAvailable: ( :in.canAssignExistingCustomer )
     action assignExistingCustomer(in : $self, @mandatory businessPartner : String(10)) returns Requests;  // CHNG_OLD
     @Core.OperationAvailable: ( :in.canChangeCustomerAssignment )
@@ -317,7 +317,7 @@ Je Schritt eine gebundene Aktion am **aktiven** Vorgang (`Requests(ID=…,IsActi
 | CREATE_WE | `createShipTo()` | `canCreateShipTo` | – | IsActionCritical (E-09) |
 | AP_MODIFY | `modifyContact()` | `canModifyContact` | – | IsActionCritical (E-09) |
 | CNG_NEW | `convertToNewCustomer()` | `canConvertToNewCustomer` | – | IsActionCritical |
-| MANUAL_OK | `completeManually()` | `canCompleteManually` | – | IsActionCritical |
+| MANUAL_OK | `completeManually(comment)` | `canCompleteManually` | `comment` optional, max. 100; steht im Protokolleintrag (F-28) | Parameterdialog (ersetzt die Bestätigung) |
 | CHNG_OLD | `assignExistingCustomer(businessPartner)` | `canAssignExistingCustomer` | `businessPartner` Pflicht, 1–10 Ziffern | Parameterdialog; Rückfrage §5.3 |
 | CNG_DEBI | `changeCustomerAssignment(businessPartner)` | `canChangeCustomerAssignment` | `businessPartner` Pflicht, 1–10 Ziffern | Parameterdialog; Rückfrage §5.3 |
 

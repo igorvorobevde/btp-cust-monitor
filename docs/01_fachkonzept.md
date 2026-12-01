@@ -111,7 +111,7 @@ Texte gepflegt in DE, EN, FR, IT (`ZEC_CUST_STATUST`).
 | `CNG_NEW` | Umwandeln in Neukunde | 120 | – | Bestätigung |
 | `CREATE` | Debitor und Admin anlegen | 999 | 150 | – |
 | `CREATE_WE` | Warenempfänger anlegen | 999 | 160 | – |
-| `MANUAL_OK` | Manuell erledigt | 998 | – | Bestätigung |
+| `MANUAL_OK` | Manuell erledigt | 998 | – | Kommentar (optional, max. 100 Zeichen; neu, W-03 in [13](13_workshop_anforderungen.md)) |
 | `REJECT` | Anfrage ablehnen | 899 | – | Ablehnungsgrund (Pflicht, max. 100 Zeichen) |
 
 „Fehler → –“: Bei Fehler/Abbruch keine Statusänderung.
@@ -148,7 +148,7 @@ Werden zusätzlich zu 6.2 angeboten (Reihenfolge der Prüfung):
 | CHNG_OLD | BP-Nummer erfassen → Debitor ermitteln → Prozessart `CH_DEB`. | – |
 | CNG_DEBI | BP-Nummer erfassen; Rückfrage, wenn Debitor bereits einer anderen Magento-Company zugeordnet; Prozessart `CH_DEB`; Ansprechpartnernummer zurücksetzen. | – |
 | CNG_NEW | Debitor, BP, Ansprechpartnernummer leeren; Prozessart `CR_DEB`; Defaultwerte setzen. | – |
-| MANUAL_OK | nur Statuswechsel. | – |
+| MANUAL_OK | nur Statuswechsel; Kommentar (falls erfasst) im Protokolleintrag. Kein S/4-Aufruf. | – |
 | REJECT | Ablehnungsgrund erfassen. | Ablehnung (Company, Customer, Grund) |
 
 **Prozessartwechsel:** CHNG_OLD und CNG_DEBI → `CH_DEB`, CNG_NEW → `CR_DEB`. Danach gelten die Schritte der neuen Prozessart.

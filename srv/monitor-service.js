@@ -38,6 +38,7 @@ const ACTION_STEPS = Object.fromEntries(Object.entries(STEP_ACTIONS).map(([step,
 const PARAMS = Object.freeze({
 	rejectRequest: { text: "reason" },
 	clarify: { text: "comment" },
+	completeManually: { text: "comment" },
 	assignExistingCustomer: { businessPartner: "businessPartner" },
 	changeCustomerAssignment: { businessPartner: "businessPartner" }
 });

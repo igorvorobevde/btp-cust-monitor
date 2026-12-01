@@ -449,6 +449,14 @@ describe("F-13 special functions", () => {
 		expect((await flags(16)).canClarify).toBe(true);
 	});
 
+	test("F-28: completeManually with optional comment – none → 998, comment in the log entry, > 100 characters → 400", async () => {
+		expect((await failure(invoke(15, "completeManually", { comment: "x".repeat(101) }))).status).toBe(400); // String(100), like rejectRequest
+		expect((await invoke(14, "completeManually")).data.status_code).toBe("998");
+		expect((await lastLog(14)).messageText).toBe("Request completed manually");
+		expect((await invoke(15, "completeManually", { comment: "Testdaten im Produktivsystem" })).data.status_code).toBe("998");
+		expect((await lastLog(15)).messageText).toBe("Request completed manually: Testdaten im Produktivsystem");
+	});
+
 	test("rejectRequest text too long → INPUT_TOO_LONG; not allowed step → STEP_NOT_ALLOWED", async () => {
 		expect((await failure(invoke(1, "rejectRequest", { reason: "x".repeat(101) }))).status).toBe(400);
 		expect((await failure(invoke(1, "createShipTo"))).data.error.code).toBe("STEP_NOT_ALLOWED");

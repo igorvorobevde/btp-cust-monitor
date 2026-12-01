@@ -31,12 +31,12 @@ sap.ui.define(["sap/ui/test/opaQunit"], function (opaTest) {
 				Then.iTeardownMyApp();
 			});
 
-			opaTest("#15: a parameter-less step asks with the app's own confirmation text; confirm → completed", function (Given, When, Then) {
+			opaTest("#15: 'Complete Manually' opens the parameter dialog with an optional comment (F-28); confirm → completed", function (Given, When, Then) {
 				Given.iStartMyApp(active(15));
 				Then.onTheDetail.iSeeThisPage();
 				When.onTheDetail.onHeader().iExecuteAction("Execute Step").and.iExecuteMenuAction("Complete Manually");
-				Then.onTheDetail.iSeeDialogText("Complete the request manually?");
-				When.onTheDetail.onConfirmationDialog().iConfirm();
+				Then.onTheDetail.onActionDialog().iCheckDialogField({ property: "comment" }, undefined, { required: false });
+				When.onTheDetail.onActionDialog().iChangeDialogField({ property: "comment" }, "Testdaten").and.iConfirm();
 				Then.onTheDetail.onHeader().iCheckDataPoint("Status", "Manually Completed");
 				Then.onTheDetail.onHeader().iCheckDataPoint("Next Step", "");
 				// D-14: the list follows the step – #15 leaves "My Work"
@@ -56,12 +56,15 @@ sap.ui.define(["sap/ui/test/opaQunit"], function (opaTest) {
 				Then.iTeardownMyApp();
 			});
 
-			opaTest("#12 (completed): only 'Process Again' is enabled in the step menu", function (Given, When, Then) {
+			opaTest("#12 (completed): only 'Process Again' is enabled; the parameter-less step asks with the app's own confirmation text", function (Given, When, Then) {
 				Given.iStartMyApp(active(12));
 				Then.onTheDetail.iSeeThisPage();
 				When.onTheDetail.onHeader().iExecuteAction("Execute Step");
 				Then.onTheDetail.onHeader().iCheckMenuAction("Process Again", { enabled: true });
 				Then.onTheDetail.onHeader().iCheckMenuAction("Release", { enabled: false });
+				When.onTheDetail.onHeader().iExecuteMenuAction("Process Again");
+				Then.onTheDetail.iSeeDialogText("Reset the request for processing again?");
+				When.onTheDetail.onConfirmationDialog().iCancel();
 				Then.iTeardownMyApp();
 			});
 

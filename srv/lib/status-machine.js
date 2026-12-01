@@ -232,7 +232,7 @@ function executeStep(step, request, params, ctx) {
 
 		case "MANUAL_OK":
 			rc.status_code = def.successStatus || "998";
-			msg("S", "LOG_MANUAL_OK");
+			msg("S", text ? "LOG_MANUAL_OK_COMMENT" : "LOG_MANUAL_OK", [text]);
 			break;
 
 		case "RESET": {

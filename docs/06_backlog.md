@@ -137,7 +137,7 @@ Reihenfolge: F-27 bis F-31 sind entschieden und ohne Antwort umsetzbar; F-32 bis
 RESET löscht `inClarification` und `clarificationComment`; CLARIFY wird in allen offenen Status ohne Fehler der Firmenvorgänge angeboten (000, 110, 120, 130), solange der Vorgang nicht in Klärung ist (Annahme zu F1). 01 §6.3, 03 §4/§5.2, 04 §2.1.
 **AK:** abgelehnter oder erledigter `CH_DEB` in Klärung → `reset` → `inClarification = false`, `canClarify = true`; `CR_DEB` ohne Debitor → `reset` → 120 mit `canClarify = true`; `clarify` in 110 und 130 möglich; in 140/150/160 und 010 weiterhin nicht; Jest grün.
 
-### F-28 Kommentar bei „Manuell erledigt“ (W-03)
+### F-28 Kommentar bei „Manuell erledigt“ (W-03) — erledigt
 `completeManually(comment : String(100))`, optional (Annahme zu F5), mehrzeilig; der Parameterdialog ersetzt die Bestätigung (`Common.IsActionCritical` und Bestätigungstext entfallen); Kommentar im Protokolleintrag. Keine Notification, kein SAP-Aufruf. 03 §3/§5, 04 §4.2, 10 §6.
 **AK:** `completeManually` ohne Kommentar → 998 wie bisher; mit Kommentar → Protokolleintrag enthält den Text; > 100 Zeichen → 400; Dialog zeigt das Kommentarfeld; Jest und OPA grün.
 
