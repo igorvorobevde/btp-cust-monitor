@@ -129,6 +129,49 @@ Befund Review 25.10.2026 (bestand schon vor der Migration): Der VKORG-/Freigabe-
 Fünf Sichten als Registerkarten mit Zählern (`views`, `showCounts`, je Registerkarte eine Tabelle mit demselben `UI.LineItem`): Meine Arbeit (offen + Fehler), Fehler, Klärung (in Klärung und offen/fehlerhaft), Freigabe (nicht freigegeben, offen), Alle; kein Standardwert mehr für Statusgruppe; nach einem Schritt auf der Object Page lädt die Liste neu (`editFlow.onAfterActionExecution` → `ExtensionAPI.refresh()`, D-14, einzige weitere Erweiterungslogik, 05 §6); Spalten „Nächster Schritt“ und „Wartet seit“; damit alles bei 1.500 px passt, sind Magento-Company, Bestellvolumen, Erstellt und Geändert jetzt `UI.Importance #Low` (Popin); Standardsortierung `priority`, `waitingSince` (`UI.PresentationVariant`); Zeilen-Highlight `rowCriticality`; Object Page: DataPoint „Nächster Schritt“; 15 OPA-Tests (Registerkartentabellen über `onTable("<key>")`); 04 §2/§3.1.
 **AK:** Start zeigt Sicht „Meine Arbeit (18)“, erste Zeile ein Fehlervorgang (#3), Zähler je Sicht (Fehler 4, Klärung 2, Freigabe 4, Alle 26); Sichtwechsel filtert ohne Start, Filterleiste wirkt zusätzlich (UND); Spalten sichtbar und sortierbar nach Zeitpunkt/Priorität über die Tabelleneinstellungen; Detailkopf zeigt „Nächster Schritt“ und aktualisiert ihn nach jedem Schritt; keine Konsolenfehler; `npm run lint`, `npm test` grün. Nicht umgesetzt (09 §8.1): Hervorhebung des empfohlenen Eintrags im Schrittmenü – FE 1.148 rendert `Criticality` nur auf Einzelbuttons, nicht auf Menüeinträgen.
 
+## Phase 1c – Anforderungen aus dem Workshop mit HYDAC (30.11.2026, siehe [13](13_workshop_anforderungen.md))
+
+Reihenfolge: F-27 bis F-31 sind entschieden und ohne Antwort umsetzbar; F-32 bis F-38 warten auf die genannte Rückfrage (F… = HYDAC, T… = TechDivision, S… = SAP-Prüfung, [13](13_workshop_anforderungen.md) §3–§5).
+
+### F-27 Klärung nach „Erneut bearbeiten“ (W-01)
+RESET löscht `inClarification` und `clarificationComment`; CLARIFY wird in allen offenen Status ohne Fehler der Firmenvorgänge angeboten (000, 110, 120, 130), solange der Vorgang nicht in Klärung ist (Annahme zu F1). 01 §6.3, 03 §4/§5.2, 04 §2.1.
+**AK:** abgelehnter oder erledigter `CH_DEB` in Klärung → `reset` → `inClarification = false`, `canClarify = true`; `CR_DEB` ohne Debitor → `reset` → 120 mit `canClarify = true`; `clarify` in 110 und 130 möglich; in 140/150/160 und 010 weiterhin nicht; Jest grün.
+
+### F-28 Kommentar bei „Manuell erledigt“ (W-03)
+`completeManually(comment : String(100))`, optional (Annahme zu F5), mehrzeilig; der Parameterdialog ersetzt die Bestätigung (`Common.IsActionCritical` und Bestätigungstext entfallen); Kommentar im Protokolleintrag. Keine Notification, kein SAP-Aufruf. 03 §3/§5, 04 §4.2, 10 §6.
+**AK:** `completeManually` ohne Kommentar → 998 wie bisher; mit Kommentar → Protokolleintrag enthält den Text; > 100 Zeichen → 400; Dialog zeigt das Kommentarfeld; Jest und OPA grün.
+
+### F-29 Beschriftung Ablehnungsgrund (W-04)
+Parameter `reason` heißt „Begründung“ (DE) / „Reason“ (EN).
+**AK:** Dialog „Anfrage ablehnen“ zeigt das Pflichtfeld „Begründung“.
+
+### F-30 Lieferadressen ohne Abschnitt Hauptdaten (W-08)
+`UI.Hidden` am Abschnitt Hauptdaten für `processType = CR_WE`. 04 §3.3.
+**AK:** `CR_WE`-Vorgang zeigt Warenempfänger, Vertriebsdaten, Zuordnung, Protokoll, aber keine Hauptdaten; andere Prozessarten unverändert; OPA grün.
+
+### F-31 Bezeichnung zu ID-Feldern (W-09)
+Codelisten mit Texten (DE/EN) und `Common.Text` für Anrede (Vorgang und Ansprechpartner), Land und Sprache; Land/Sprache als Reuse-Typen aus `@sap/cds/common` (T-02 für diese beiden); Phase 1 mit Beispielwerten in `db/data`. Vertriebsdaten-Codes (Kundengruppe, Verkaufsbüro, Verkäufergruppe, Verkaufsbezirk …) folgen, sobald HYDAC die Werte liefert (F12). 03 §2/§8, 04 §3.3.
+**AK:** Anrede zeigt Text und Schlüssel (z. B. „Frau (0002)“), Land und Sprache ebenso; Wertehilfe beim Bearbeiten; unbekannter Schlüssel wird ohne Text angezeigt, nicht abgewiesen; Jest und OPA grün.
+
+### F-32 „Info Release“ entfernen (W-10) — wartet auf F4
+Spalte „Freigabegrund“ und/oder Feldgruppe Freigabe aus der Anzeige nehmen (Felder bleiben im Vertrag).
+
+### F-33 Lieferadressen: Schritt „Dublette“ mit Auswahltabelle (W-11) — wartet auf F9, T3
+Neuer Schritt für `CR_WE`: bestehenden Warenempfänger zuordnen; Aktion mit Parameter und Wertehilfe über die Warenempfänger des Auftraggebers, Treffer über Kritikalität aus dem Service hervorgehoben; neuer Status, `ProcessSteps`-Zeilen, Mock-Daten.
+
+### F-34 Zweite Bearbeiterrolle „Anlegen und Verknüpfen“ (W-12) — wartet auf F2
+Neue Rolle zwischen Viewer und Editor; Zuordnung Schritt → Rolle im Service (`@restrict`, Flags), `xs-security.json`, 02 §5.
+
+### F-35 Statustext „Neukunde“ (W-13) — wartet auf F14
+
+### F-36 Kundenauftragsnummer als Information (W-14) — wartet auf T5
+Lesefeld `orderNumber` am Vorgang neben „Bestellung vorhanden“; Eingang (B-01) liefert es.
+
+### F-37 Verkaufsbezirk aus PLZ, passende Sales Representatives (W-15) — wartet auf S1, F6, F7
+Mapping-Entität (Land, PLZ-Bereich → Verkaufsbezirk → Sales Representatives) in HANA, Pflege mit `MonitorAdmin` in der Pflege-App (B-06); Vorschlag beim Eingang und bei PLZ-Änderung im Entwurf; Wertehilfe gefiltert nach Bezirk.
+
+### F-38 Bereinigte Anzeige, Texte der Optionen (W-16) — wartet auf F13, F14
+
 ## Phase 2 – Persistenz in HANA und Anbindung über Standard-APIs (E-15)
 
 Stand 06.11.2026: Phase 1 und Betrieb (O-01–O-03) sind fertig. Mit E-15 ([02](02_architektur.md) §3) entfallen der eigene S/4-Service, das Refactoring der Schrittklassen und die Replik: **BTP ist das führende System für die Vorgänge, S/4 wird nur über `API_BUSINESS_PARTNER` angesprochen.** Die Schrittlogik des Mocks (B-04-Vorarbeit) wird die Produktivlogik. Ohne S/4-System und BTP-Subaccount bereits umgesetzt: Wertehilfe Geschäftspartner (B-05), Backend-Schnittstelle `srv/backend/` (B-04). Entwurf der Schnittstellen: [10](10_s4_schnittstelle.md); Reihenfolge der nächsten Schritte: [10](10_s4_schnittstelle.md) §9.
@@ -141,6 +184,11 @@ Stand 06.11.2026: Phase 1 und Betrieb (O-01–O-03) sind fertig. Mit E-15 ([02](
 - B-06 **Persistenz in HANA als führendes System** (E-15/E-18): Customizing-Entitäten (`ProcessSteps`, `ApprovalRules`, `Steps`, Statustexte) um `backendSystem` erweitern, Initialbestand aus `db/data`, Cache mit Invalidierung; Pflege-App (Fiori-Elements-Liste, Rolle `MonitorAdmin`); Zuordnungstabelle `MagentoAssignments`; Feld `backendSystem` + Codeliste am Vorgang (Filter/Spalte „Region“, 03/04 anpassen); Testvorgänge aus dem Produktiv-Deployment entfernen; `@PersonalData`-Annotationen und Audit Logging (E-19). **AK:** Customizing-Änderung in der Pflege-App wirkt ohne Neustart; Vorgang trägt `backendSystem`; Liste filtert danach; `npm test` grün.
 - B-07 **Notifications an Magento** (E-17): persistente Outbox (`cds.queued`), HTTP-Destination je Shop, Payloads wie heute (ID-Notification, `RejectCusomterSet`, R-05 adressgenau nach Abstimmung), Ergebnis als Protokolleintrag, Aktion „Notification erneut senden“ (R-04). **AK:** Schritt mit Rollback sendet nichts; erfolgreicher Schritt sendet genau einmal nach Commit; nicht erreichbarer Shop → Wiederholung, Protokoll zeigt Fehler und späteren Erfolg.
 - B-08 **Cutover:** Export der offenen Vorgänge (`ZEC_CUSTOMER` + Payload + Protokoll) und der Magento-Zuordnungen aus S/4 (CSV/OData), Import nach HANA, Umschaltung der Magento-Endpunkte je Shop mit TechDivision, Parallelbetrieb, Stilllegung der Z-Services ([10](10_s4_schnittstelle.md) §8). **AK:** übernommene Vorgänge sind im Monitor mit Status, Freigabe und Protokoll sichtbar; ein nach der Umschaltung aus Magento gesendeter Eingang landet in HANA, nicht mehr in S/4.
+- B-09 **„Erneut bearbeiten“ mit SAP-Bereinigung** (W-17): nach erfolgreichem CREATE / AP_MODIFY / CREATE_WE (vorheriger Status 999, nicht 998/899) Partnerrolle ZO, Webshop-Attribut 4 und die Warenempfänger-Zuordnung entfernen, soweit die Standard-API es zulässt; sonst Hinweis im Protokoll und als Meldung („manuell in SAP bereinigen“). Wartet auf S2, S3, F15.
+- B-10 **Auftragssperre in Magento** (W-18): Notification bei REJECT (Sperre) und bei RESET eines abgelehnten Vorgangs (Sperre aufheben); keine Kundenbenachrichtigung. Wartet auf T1, T2.
+- B-11 **Lieferadressen-Dublette und -Rücknahme** (W-19): Notification, damit Magento doppelte Adressen zusammenführt oder löscht; adressgenaue Ablehnung (R-05); Rücknahme einer Lieferadresse bei RESET. Wartet auf T3, S4, F10.
+- B-12 **Dublettenvorschläge für Neukunden** (W-20): nur Vorschlag, keine automatische Verknüpfung – exakte USt-IdNr., dann normalisierter Name + PLZ + Land über die Suche des S/4-Adapters (B-03); Treffer hervorgehoben in der Wertehilfe von CHNG_OLD. Wartet auf B-03, F11.
+- B-13 **Doppelte Company-Registrierung** (W-21): Rückfrage (412 `CONFIRM_REQUIRED`) oder harter Fehler, wenn der Debitor schon einer anderen Magento-Company zugeordnet ist; Folgeprozess Sub-User. Wartet auf F3, T4.
 
 ## Phase 3 – Betrieb (Vorschau)
 
