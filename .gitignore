@@ -12,3 +12,8 @@ jowat-webshop-registration-main/
 mta_archives/
 *.mtar
 .mta/
+
+# local Claude Code settings
+.claude/
+# external rewrite of the customer document, not to be sent
+docs/presentation/Customer_Monitor_Solution_Design_Refined.docx
