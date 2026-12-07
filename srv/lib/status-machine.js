@@ -10,6 +10,8 @@ const { StepError, ErrorCodes } = require("./errors");
 const TEXT_MAX_LENGTH = 100;
 const DESTRUCTIVE_STEPS = new Set(["REJECT", "RESET"]);
 const SPECIAL_STEPS = { RESET: "RESET", RELEASE: "RELEASE", CLARIFY: "CLARIFY" };
+/** Offene Status ohne Fehler, in denen „In Klärung“ angeboten wird (F-27, W-01) */
+const CLARIFY_STATUSES = new Set(["000", "110", "120", "130"]);
 /** Empfehlungsreihenfolge (W-1): Freigabe, dann Happy-Path-Schritte, dann Dublettenauflösung; Korrekturschritte nie */
 const STEP_PRIORITY = ["RELEASE", "CREATE", "CREATE_WE", "AP_MODIFY", "CHNG_OLD", "CNG_DEBI", "CNG_NEW"];
 
@@ -86,7 +88,7 @@ function availableStepCodes(request, processSteps, roles) {
 		return roles.isReleaser ? [SPECIAL_STEPS.RELEASE, "REJECT"] : ["REJECT"];
 	}
 	const codes = [];
-	if (status === "000" && !request.inClarification) {
+	if (CLARIFY_STATUSES.has(status) && !request.inClarification) {
 		codes.push(SPECIAL_STEPS.CLARIFY);
 	}
 	processSteps
@@ -230,12 +232,12 @@ function executeStep(step, request, params, ctx) {
 
 		case "MANUAL_OK":
 			rc.status_code = def.successStatus || "998";
-			msg("S", "LOG_MANUAL_OK");
+			msg("S", text ? "LOG_MANUAL_OK_COMMENT" : "LOG_MANUAL_OK", [text]);
 			break;
 
 		case "RESET": {
-			// 01 §6.3: Sonderfall abgelehnter CR_DEB ohne Debitor → CR_DEB/120
-			if (request.processType === "CR_DEB" && /^8/.test(request.status_code) && !request.customer) {
+			// 01 §6.3 / R-17: CR_DEB ohne Debitor (abgelehnt oder manuell erledigt) → CR_DEB/120; mit Debitor → CH_DEB/000
+			if (request.processType === "CR_DEB" && !request.customer) {
 				Object.assign(rc, { processType: "CR_DEB", status_code: "120" });
 			} else if (request.processType === "CR_DEB") {
 				Object.assign(rc, { processType: "CH_DEB", status_code: "000" });
@@ -244,6 +246,8 @@ function executeStep(step, request, params, ctx) {
 			} else {
 				rc.status_code = "000";
 			}
+			// F-27 (W-01): erneut bearbeiten beginnt ohne Klärung
+			Object.assign(rc, { inClarification: false, clarificationComment: null });
 			msg("S", "LOG_RESET");
 			break;
 		}
@@ -257,9 +261,9 @@ function executeStep(step, request, params, ctx) {
 				status_code: def.successStatus || "120"
 			});
 			result.adminChanges.contactPersonNumber = null;
-			// R-02: Freigabe nach Prozessartwechsel neu prüfen
+			// R-02: Freigabe nach Prozessartwechsel neu prüfen; automatische Freigabe wie beim Eingang mit SYSTEM/jetzt stempeln
 			const release = checkRelease({ ...request, processType: "CR_DEB" }, ctx.approvalRules);
-			Object.assign(rc, release, release.released ? {} : { releasedBy: null, releasedAt: null });
+			Object.assign(rc, release, release.released ? { releasedBy: "SYSTEM", releasedAt: ctx.now } : { releasedBy: null, releasedAt: null });
 			msg("S", "LOG_CNG_NEW");
 			msg(release.released ? "S" : "W", release.released ? "LOG_RELEASE_OK" : "LOG_RELEASE_REQUIRED");
 			break;

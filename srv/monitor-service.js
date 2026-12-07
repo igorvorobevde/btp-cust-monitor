@@ -38,6 +38,7 @@ const ACTION_STEPS = Object.fromEntries(Object.entries(STEP_ACTIONS).map(([step,
 const PARAMS = Object.freeze({
 	rejectRequest: { text: "reason" },
 	clarify: { text: "comment" },
+	completeManually: { text: "comment" },
 	assignExistingCustomer: { businessPartner: "businessPartner" },
 	changeCustomerAssignment: { businessPartner: "businessPartner" }
 });
@@ -168,34 +169,20 @@ module.exports = class CustomerMonitorService extends cds.ApplicationService {
 		});
 
 		/**
-		 * Datensichtbarkeit (02 §5, R-08): VKORG aus Benutzerattribut SalesOrg;
-		 * nicht freigegebene Vorgänge nur mit Rolle MonitorReleaser.
-		 * Privilegierte Benutzer (Tests) sehen alles.
+		 * Vorgang für Schritt und Bearbeitungsbeginn lesen.
+		 * 1. Zeilensperre (FOR UPDATE, R-01) direkt auf der Tabelle: zwei gleichzeitige Schritte oder Schritt + Bearbeitungsbeginn
+		 *    laufen auf HANA nacheinander; der zweite sieht das neue modifiedAt und scheitert an der ETag-Prüfung, bevor der
+		 *    Schritt (ab Phase 2: Aufrufe der Geschäftspartner-API) ausgeführt wird. SQLite serialisiert über die Verbindung.
+		 * 2. Lesen über den Service, damit die deklarative Sichtbarkeit (@restrict … where, VKORG + Freigabe) gilt:
+		 *    unsichtbar = 404, wie bei jedem anderen Lesezugriff.
 		 */
-		const visibilityWhere = (req) => {
-			const user = req.user;
-			if (user._is_privileged) {
-				return null;
-			}
-			const where = [];
-			const orgs = [].concat((user.attr && user.attr.SalesOrg) || []);
-			where.push({ salesOrganization: { in: orgs.length ? orgs : ["-"] } });
-			if (!user.is("MonitorReleaser")) {
-				where.push({ released: true });
-			}
-			return where;
-		};
-
 		const loadRequest = async (req, ID) => {
-			const query = SELECT.one.from(db.Requests, (r) => {
+			await SELECT.one.from(db.Requests).columns("ID").where({ ID }).forUpdate();
+			const request = await this.run(SELECT.one.from(Requests, (r) => {
 				r`.*`;
 				r.admin((a) => a`.*`);
 				r.shipTo((s) => s`.*`);
-			}).where({ ID });
-			for (const w of visibilityWhere(req) || []) {
-				query.where(w);
-			}
-			const request = await query;
+			}).where({ ID, IsActiveEntity: true }));
 			if (!request) {
 				req.reject(404);
 			}
@@ -257,18 +244,7 @@ module.exports = class CustomerMonitorService extends cds.ApplicationService {
 		});
 
 		// ---------- Lesen ----------
-		this.before("READ", Requests, (req) => {
-			for (const w of visibilityWhere(req) || []) {
-				req.query.where(w);
-			}
-		});
-		// Kinder und Protokoll nur zu sichtbaren Vorgängen (F-23, R-08): dieselbe Bedingung über den Pfad request.*;
-		// greift auch bei Navigation (Requests(#2)/log) und $expand=request
-		this.before("READ", [...editableChildren, LogEntries], (req) => {
-			for (const w of visibilityWhere(req) || []) {
-				req.query.where(Object.fromEntries(Object.entries(w).map(([k, v]) => ["request." + k, v])));
-			}
-		});
+		// Datensichtbarkeit (VKORG, Freigabe) ist deklarativ: @restrict … where in monitor-service.cds (02 §5, R-08, F-23).
 
 		// Virtuelle Felder (waitingText, can*-Flags, …) existieren nicht in der DB: $filter/$orderby darauf → 400 statt 500.
 		// Menge aus der DB-Entität: die Service-Entität enthält auch CAPs Draft-Elemente (HasDraftEntity, …), die FE filtert
@@ -360,12 +336,13 @@ module.exports = class CustomerMonitorService extends cds.ApplicationService {
 		// oder programmatisch. Änderungsprotokoll je geändertem Feld, Prozessart-Regel für admin/shipTo.
 		this.before("UPDATE", Requests, async (req) => {
 			const ID = req.data.ID ?? lastKey(req);
+			// Zeilensperre wie in loadRequest (R-01): Aktivierung und Schritt auf demselben Vorgang laufen nacheinander
 			const old = await SELECT.one.from(db.Requests, (r) => {
 				r`.*`;
 				r.salesData((s) => s`.*`);
 				r.admin((a) => a`.*`);
 				r.shipTo((s) => s`.*`);
-			}).where({ ID });
+			}).where({ ID }).forUpdate();
 			if (!old) {
 				req.reject(404);
 			}
@@ -440,18 +417,8 @@ module.exports = class CustomerMonitorService extends cds.ApplicationService {
 				const message = t(req, e.messageKey, e.args);
 				if (e.logEntry) {
 					// R-04: Abbruch protokollieren – eigene Transaktion, da die Anfrage zurückgerollt wird
-					req.on("failed", () => cds.tx((tx) => tx.run(SELECT.one.from(db.LogEntries).columns("max(line) as maxLine").where({ request_ID: ID }))
-						.then((row) => tx.run(INSERT.into(db.LogEntries).entries({
-							request_ID: ID,
-							line: ((row && row.maxLine) || 0) + 1,
-							messageType: "A",
-							messageClass: "ZEC_CUSTOMER",
-							messageNumber: "058",
-							messageText: message,
-							step: e.step,
-							createdBy: req.user.id,
-							createdAt: now
-						})))).catch((err) => LOG.error("Abort log failed", err)));
+					req.on("failed", () => cds.tx(() => insertLog(req, ID, [{ messageType: "A", messageNumber: "058", messageText: message, step: e.step }]))
+						.catch((err) => LOG.error("Abort log failed", err)));
 				}
 				// Rückfrage per OData Strict Handling (03 §5.3): 412 + Preference-Applied, Frage in details[] (FE zeigt sie im Bestätigungsdialog)
 				if (e.code === ErrorCodes.CONFIRM_REQUIRED) {

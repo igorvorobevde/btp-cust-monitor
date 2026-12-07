@@ -225,6 +225,35 @@ describe("F-25 release reason", () => {
 	});
 });
 
+describe("F-31 texts for ID fields", () => {
+	const DE = { ...ALICE, headers: { "Accept-Language": "de" } };
+	const expand = "?$select=title,country,language&$expand=titleRef($select=text),countryRef($select=text),languageRef($select=text)"
+		+ ",admin($select=title,language;$expand=titleRef($select=text),languageRef($select=text))";
+
+	test("Anrede, Land, Sprache expand with DE/EN texts on the request and the contact person", async () => {
+		const de = (await GET(url(2, expand), DE)).data;
+		expect([de.titleRef.text, de.countryRef.text, de.languageRef.text]).toEqual(["Firma", "Schweden", "Schwedisch"]);
+		expect([de.admin.titleRef.text, de.admin.languageRef.text]).toEqual(["Frau", "Schwedisch"]);
+		const en = (await GET(url(2, expand), ALICE)).data;
+		expect([en.titleRef.text, en.countryRef.text, en.languageRef.text]).toEqual(["Company", "Sweden", "Swedish"]);
+		expect((await GET(url(8, "/shipTo?$select=country&$expand=countryRef($select=text)"), DE)).data.countryRef.text).toBe("Schweden");
+		const meta = (await GET(`${BASE}/$metadata`, ALICE)).data;
+		expect(meta).toMatch(/Common.Text" Path="titleRef\/text"/);
+		expect(meta).toMatch(/CollectionPath" String="Countries"/);
+	});
+
+	test("texts also on the draft; an unknown key is saved and shown without text", async () => {
+		await edit(6);
+		await patchDraft(6, "", { title: "0099", country: "AT" });
+		await patchDraft(6, "/admin", { title: "0001" });
+		const draft = (await GET(url(6, expand, false), DE)).data;
+		expect(draft).toMatchObject({ title: "0099", titleRef: null, countryRef: { text: "Österreich" } });
+		expect(draft.admin.titleRef.text).toBe("Herr");
+		expect((await activate(6)).status).toBe(200);
+		expect((await GET(url(6, expand), ALICE)).data).toMatchObject({ title: "0099", titleRef: null, countryRef: { text: "Austria" } });
+	});
+});
+
 describe("F-11 value helps", () => {
 	test("SalesOrganizations are distinct and restricted to the user's VKORG", async () => {
 		expect((await GET(`${BASE}/SalesOrganizations`, ALICE)).data.value.map((v) => v.salesOrganization).sort()).toEqual(["0001", "2000", "7050"]);
@@ -379,6 +408,12 @@ describe("F-13 step actions per process type", () => {
 		expect(await flags(10)).toEqual(only("canReset"));
 		expect((await invoke(10, "reset")).data.status_code).toBe("000");
 	});
+
+	test("CR_DEB: manually completed 998 without Debitor → reset → CR_DEB/120, not CH_DEB without customer (R-17)", async () => {
+		const { data } = await invoke(22, "reset");
+		expect(data).toMatchObject({ processType: "CR_DEB", status_code: "120", customer: null });
+		expect(await flags(22)).toEqual(only("canClarify", "canCreateCustomer", "canReject", "canCompleteManually", "canAssignExistingCustomer"));
+	});
 });
 
 describe("F-13 BP steps and confirmations", () => {
@@ -431,6 +466,24 @@ describe("F-13 special functions", () => {
 		const { data } = await invoke(1, "clarify", { comment: "Rückfrage USt-IdNr." });
 		expect(data).toMatchObject({ inClarification: true, clarificationComment: "Rückfrage USt-IdNr." });
 		expect((await flags(1)).canClarify).toBe(false);
+	});
+
+	test("F-27: clarify in 110 and 130, not in 140; reset of a CH_DEB in clarification clears it and offers clarify again", async () => {
+		expect((await invoke(5, "clarify", { comment: "130" })).data.inClarification).toBe(true);
+		expect((await invoke(16, "clarify", { comment: "Falscher Debitor?" })).data.inClarification).toBe(true);
+		expect((await failure(invoke(17, "clarify", { comment: "140" }))).data.error.code).toBe("STEP_NOT_ALLOWED");
+		await invoke(16, "completeManually");
+		const { data } = await invoke(16, "reset");
+		expect(data).toMatchObject({ processType: "CH_DEB", status_code: "000", inClarification: false, clarificationComment: null });
+		expect((await flags(16)).canClarify).toBe(true);
+	});
+
+	test("F-28: completeManually with optional comment – none → 998, comment in the log entry, > 100 characters → 400", async () => {
+		expect((await failure(invoke(15, "completeManually", { comment: "x".repeat(101) }))).status).toBe(400); // String(100), like rejectRequest
+		expect((await invoke(14, "completeManually")).data.status_code).toBe("998");
+		expect((await lastLog(14)).messageText).toBe("Request completed manually");
+		expect((await invoke(15, "completeManually", { comment: "Testdaten im Produktivsystem" })).data.status_code).toBe("998");
+		expect((await lastLog(15)).messageText).toBe("Request completed manually: Testdaten im Produktivsystem");
 	});
 
 	test("rejectRequest text too long → INPUT_TOO_LONG; not allowed step → STEP_NOT_ALLOWED", async () => {
@@ -667,7 +720,7 @@ describe("Demo data (#14–#26)", () => {
 	});
 
 	test("#15 CR_DEB 120 offers createCustomer / assignExistingCustomer", async () => {
-		expect(await flags(15)).toEqual(only("canCreateCustomer", "canAssignExistingCustomer", "canCompleteManually", "canReject"));
+		expect(await flags(15)).toEqual(only("canClarify", "canCreateCustomer", "canAssignExistingCustomer", "canCompleteManually", "canReject"));
 	});
 
 	test("#17 modifyContact fails again (admin name contains 'Fehler') → 140", async () => {

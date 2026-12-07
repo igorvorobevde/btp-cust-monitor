@@ -94,6 +94,13 @@ entity Requests : cuid, managed {
                            on releaseStateRef.code = releaseState;
   releaseReasonRef     : Association to ReleaseReasons
                            on releaseReasonRef.code = releaseReason;
+  // Texte zu ID-Feldern (F-31): unmanaged wie releaseReasonRef – unbekannte Schlüssel bleiben erlaubt
+  titleRef             : Association to Titles
+                           on titleRef.code = title;
+  countryRef           : Association to Countries
+                           on countryRef.code = country;
+  languageRef          : Association to Languages
+                           on languageRef.code = language;
   // berechnet on-read (filter-/sortierbar): Statusgruppe und Kritikalität für Fiori Elements – F-11
   statusGroup          : String(10) = status.group;
   statusCriticality    : Integer    = status.criticality;
@@ -164,6 +171,11 @@ entity ContactPersons : cuid, ChildETag {
   language            : String(2);
   telephone           : String(30);
   email               : String(241);
+  // Texte zu ID-Feldern (F-31)
+  titleRef            : Association to Titles
+                          on titleRef.code = title;
+  languageRef         : Association to Languages
+                          on languageRef.code = language;
 }
 
 entity ShipToParties : cuid, ChildETag {
@@ -184,6 +196,9 @@ entity ShipToParties : cuid, ChildETag {
   city               : String(40);
   country            : String(3);
   vatNumber          : String(20);
+  // Text zum Land (F-31)
+  countryRef         : Association to Countries
+                         on countryRef.code = country;
 }
 
 entity LogEntries {
@@ -234,6 +249,24 @@ entity ReleaseStates {
 /** Freigabegrund als Codeliste (Ergebnis der Freigabeprüfung 01 §4; MANUAL = im Monitor freigegeben) – F-25 */
 entity ReleaseReasons {
   key code : String(20); // ALWAYS | NO_RULE | NOT_REQUIRED | CREDIT_CARD | UNDER_LIMIT | OVER_LIMIT | NO_VOLUME | MANUAL_REQUIRED | MANUAL
+      text : localized String(60);
+}
+
+/** Anrede (SAP-Anredeschlüssel) als Codeliste – F-31 */
+entity Titles {
+  key code : String(4);
+      text : localized String(60);
+}
+
+/** Land (ISO-Code wie in S/4) als Codeliste – F-31 */
+entity Countries {
+  key code : String(3);
+      text : localized String(60);
+}
+
+/** Sprache (2-stelliger ISO-Code wie in S/4) als Codeliste – F-31 */
+entity Languages {
+  key code : String(2);
       text : localized String(60);
 }
 

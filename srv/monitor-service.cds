@@ -12,8 +12,12 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
     SortRestrictions.NonSortableProperties: [waitingText, nextStep, nextStepText],
     FilterRestrictions.NonFilterableProperties: [waitingText, nextStep, nextStepText]
   })
+  // Datensichtbarkeit deklarativ (02 §5, R-08): VKORG aus dem Benutzerattribut SalesOrg (Liste; leer = nichts sichtbar),
+  // nicht freigegebene Vorgänge nur für MonitorReleaser. Die Privilegien werden mit ODER verknüpft; privilegierte Benutzer
+  // (Testprofil opa) sind ausgenommen. Schrittaktionen und draftEdit lesen den Vorgang über den Service und erben die Regel.
   @restrict: [
-    { grant: 'READ', to: 'MonitorViewer' },
+    { grant: 'READ', to: 'MonitorReleaser', where: 'salesOrganization = $user.SalesOrg' },
+    { grant: 'READ', to: 'MonitorViewer',   where: 'salesOrganization = $user.SalesOrg and released = true' },
     { grant: ['UPDATE', // deckt auch draftEdit (EDIT) ab
               'release', 'rejectRequest', 'clarify', 'reset', 'createCustomer', 'createShipTo',
               'modifyContact', 'convertToNewCustomer', 'completeManually',
@@ -65,10 +69,11 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
     @Core.OperationAvailable: ( :in.canConvertToNewCustomer )
     action convertToNewCustomer(in : $self) returns Requests;
 
-    /** MANUAL_OK – Manuell erledigen */
-    @Common.IsActionCritical
+    /** MANUAL_OK – Manuell erledigen (Kommentar optional, max. 100 Zeichen; der Parameterdialog ersetzt die Bestätigung) */
     @Core.OperationAvailable: ( :in.canCompleteManually )
-    action completeManually(in : $self) returns Requests;
+    action completeManually(in : $self,
+                            @title: '{i18n>param.comment}' @UI.MultiLineText
+                            comment : String(100)) returns Requests;
 
     /** CHNG_OLD – Dublette: bestehenden Debitor zuordnen (Rückfrage bei fremder Magento-Company) */
     @Core.OperationAvailable: ( :in.canAssignExistingCustomer )
@@ -87,8 +92,10 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
     InsertRestrictions.Insertable: false,
     DeleteRestrictions.Deletable : false
   })
+  // Kinder und Protokoll folgen der Sichtbarkeit des Vorgangs (F-23): dieselbe Regel über den Pfad request.*
   @restrict: [
-    { grant: 'READ', to: 'MonitorViewer' },
+    { grant: 'READ', to: 'MonitorReleaser', where: 'request.salesOrganization = $user.SalesOrg' },
+    { grant: 'READ', to: 'MonitorViewer',   where: 'request.salesOrganization = $user.SalesOrg and request.released = true' },
     { grant: 'UPDATE', to: 'MonitorEditor' }
   ]
   entity SalesData      as projection on db.SalesData;
@@ -98,7 +105,8 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
     DeleteRestrictions.Deletable : false
   })
   @restrict: [
-    { grant: 'READ', to: 'MonitorViewer' },
+    { grant: 'READ', to: 'MonitorReleaser', where: 'request.salesOrganization = $user.SalesOrg' },
+    { grant: 'READ', to: 'MonitorViewer',   where: 'request.salesOrganization = $user.SalesOrg and request.released = true' },
     { grant: 'UPDATE', to: 'MonitorEditor' }
   ]
   entity ContactPersons as projection on db.ContactPersons;
@@ -108,12 +116,16 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
     DeleteRestrictions.Deletable : false
   })
   @restrict: [
-    { grant: 'READ', to: 'MonitorViewer' },
+    { grant: 'READ', to: 'MonitorReleaser', where: 'request.salesOrganization = $user.SalesOrg' },
+    { grant: 'READ', to: 'MonitorViewer',   where: 'request.salesOrganization = $user.SalesOrg and request.released = true' },
     { grant: 'UPDATE', to: 'MonitorEditor' }
   ]
   entity ShipToParties  as projection on db.ShipToParties;
 
-  @readonly
+  @restrict: [
+    { grant: 'READ', to: 'MonitorReleaser', where: 'request.salesOrganization = $user.SalesOrg' },
+    { grant: 'READ', to: 'MonitorViewer',   where: 'request.salesOrganization = $user.SalesOrg and request.released = true' }
+  ]
   entity LogEntries     as projection on db.LogEntries;
 
   @readonly
@@ -133,6 +145,16 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
 
   @readonly
   entity ReleaseReasons as projection on db.ReleaseReasons;
+
+  // Codelisten zu ID-Feldern (F-31); Phase 2: je Backend in HANA gepflegt (B-06)
+  @readonly
+  entity Titles         as projection on db.Titles;
+
+  @readonly
+  entity Countries      as projection on db.Countries;
+
+  @readonly
+  entity Languages      as projection on db.Languages;
 
   // Wertehilfe Geschäftspartner für CHNG_OLD/CNG_DEBI (B-05); Phase 1 aus den Mock-BPs, Phase 2 aus S/4 (Replik oder Remote)
   @readonly

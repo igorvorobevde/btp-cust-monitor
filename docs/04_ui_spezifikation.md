@@ -49,7 +49,7 @@ Der Filterzustand bleibt beim Wechsel Liste ↔ Detail erhalten (FE-App-State).
 |---|---|---|
 | Meine Arbeit (`MyWork`, initial) | `statusGroup` in (OPEN, ERROR) | offene und fehlerhafte Vorgänge – Arbeitsvorrat aller |
 | Fehler (`Error`) | `statusGroup` = ERROR | Vorgänge, die repariert werden müssen |
-| Klärung (`Clarification`) | `inClarification` = true und `statusGroup` in (OPEN, ERROR) | Vorgänge in Klärung; nur offene/fehlerhafte, weil in Phase 1 nichts das Kennzeichen löscht (S/4-Regel) |
+| Klärung (`Clarification`) | `inClarification` = true und `statusGroup` in (OPEN, ERROR) | Vorgänge in Klärung; nur offene/fehlerhafte; das Kennzeichen löscht nur „Erneut bearbeiten“ (RESET, F-27), ein abgeschlossener Vorgang kann es also noch tragen |
 | Freigabe (`Release`) | `released` = false und `statusGroup` = OPEN | Freigabe-Arbeitsvorrat (wer nicht freigeben darf, sieht keine unfreigegebenen Vorgänge → Zähler 0) |
 | Alle (`All`) | – | alle sichtbaren Vorgänge |
 
@@ -98,10 +98,10 @@ Anzeige über `UI.Facets`; Felder als `UI.FieldGroup`s, Kind-Entitäten über di
 
 | Abschnitt | Sichtbar | Felder (ro = nie editierbar) |
 |---|---|---|
-| Hauptdaten (Gruppen Name, Adresse, Kommunikation, Steuerdaten) | immer | Anrede, Name 1–4; Straße, Hausnummer, Straße 4/5, PLZ, Ort, Land; Sprache, Telefon, E-Mail; USt-IdNr., Steuernummer 2, Suchbegriff 2, Branche, DUNS – alle editierbar |
-| Ansprechpartner (`admin`) | `processType ≠ CR_WE` (`UI.Hidden`-Ausdruck) | ro: AP-Nummer, GP, Magento-Customer; editierbar: Webshop-Rolle, Anrede, Vorname, Nachname, Funktion, Abteilung, Sprache, Telefon, E-Mail |
+| Hauptdaten (Gruppen Name, Adresse, Kommunikation, Steuerdaten) | `processType ≠ CR_WE` (F-30, W-08) | Anrede, Name 1–4; Straße, Hausnummer, Straße 4/5, PLZ, Ort, Land; Sprache, Telefon, E-Mail; USt-IdNr., Steuernummer 2, Suchbegriff 2, Branche, DUNS – alle editierbar; Anrede, Land, Sprache als „Text (Schlüssel)“ mit Auswahlliste (F-31) |
+| Ansprechpartner (`admin`) | `processType ≠ CR_WE` (`UI.Hidden`-Ausdruck) | ro: AP-Nummer, GP, Magento-Customer; editierbar: Webshop-Rolle, Anrede, Vorname, Nachname, Funktion, Abteilung, Sprache, Telefon, E-Mail; Anrede und Sprache als „Text (Schlüssel)“ (F-31) |
 | Vertriebsdaten (`salesData`) | immer | ro: VKORG; editierbar: Vertriebsweg, Sparte, Verkäufergruppe, Verkaufsbüro, Kundengruppe, Verkaufsbezirk, Incoterms 1/2 |
-| Warenempfänger (`shipTo`) | `processType = CR_WE` | ro: WE-Nummer, GP, Magento-Address, Adresse in Auftrag verwendet; editierbar: Name 1–4, Straße, Hausnummer, Straße 4/5, PLZ, Ort, Land, USt-IdNr. |
+| Warenempfänger (`shipTo`) | `processType = CR_WE` | ro: WE-Nummer, GP, Magento-Address, Adresse in Auftrag verwendet; editierbar: Name 1–4, Straße, Hausnummer, Straße 4/5, PLZ, Ort, Land, USt-IdNr.; Land als „Text (Schlüssel)“ (F-31) |
 | Zuordnung (Gruppen SAP-Nummern, Magento, Freigabe) | immer | alle ro: Debitor, GP, Warenempfänger, AP-Nummer; Magento-Company/-Customer/-Address, Quelle; Freigabeverfahren, Freigabegrund (Text aus `ReleaseReasons`), Freigabelimit (mit Währung, leer ohne Limit), freigegeben von/am |
 | Protokoll (`log`) | immer | Tabelle: Typ (Icon mit Kritikalität), Zeitpunkt, Benutzer, Schritt, Meldung, Feld, alter/neuer Wert; neueste zuerst (`PresentationVariant#Log`) |
 
@@ -120,8 +120,8 @@ Abschnitte werden von FE lazy geladen (beim Scrollen bzw. Anklicken des Reiters)
 ### 4.2 Schritt ausführen
 
 1. Menü **Schritt ausführen** → aktive Einträge nach `can*`-Flags des Backends (die UI rechnet nichts).
-2. Parameterlose Schritte (Freigeben, Erneut bearbeiten, Anlegen …) → FE-Bestätigungsdialog (`Common.IsActionCritical`, Texte `C_OPERATIONS_ACTION_CONFIRM_MESSAGE|Requests|<Aktion>` im App-Bundle, das im Manifest-Target der Object Page als `enhanceI18n` eingetragen ist).
-3. Anfrage ablehnen / In Klärung → FE-Parameterdialog mit Pflichttext (max. 100 Zeichen, `@mandatory`, `@UI.MultiLineText`). Debitor zuordnen / Debitorzuordnung ändern → Parameterdialog Geschäftspartner (Pflicht, 1–10 Ziffern) mit Wertehilfe `BusinessPartners` (B-05: Suche nach Nummer, Name oder Debitor; Spalten Name, Debitor, Debitorrolle, Magento-Company). Ob der gewählte Partner passt (Debitorrolle, fremde Magento-Company), prüft weiterhin der Schritt.
+2. Parameterlose Schritte (Freigeben, Erneut bearbeiten, Anlegen, Umwandeln in Neukunde) → FE-Bestätigungsdialog (`Common.IsActionCritical`, Texte `C_OPERATIONS_ACTION_CONFIRM_MESSAGE|Requests|<Aktion>` im App-Bundle, das im Manifest-Target der Object Page als `enhanceI18n` eingetragen ist).
+3. Anfrage ablehnen / In Klärung → FE-Parameterdialog mit Pflichttext (max. 100 Zeichen, `@mandatory`, `@UI.MultiLineText`). Manuell erledigen → FE-Parameterdialog mit optionalem Kommentar (max. 100 Zeichen, `@UI.MultiLineText`, F-28); der Dialog ersetzt die Bestätigung. Debitor zuordnen / Debitorzuordnung ändern → Parameterdialog Geschäftspartner (Pflicht, 1–10 Ziffern) mit Wertehilfe `BusinessPartners` (B-05: Suche nach Nummer, Name oder Debitor; Spalten Name, Debitor, Debitorrolle, Magento-Company). Ob der gewählte Partner passt (Debitorrolle, fremde Magento-Company), prüft weiterhin der Schritt.
 4. Rückfrage des Backends (z. B. Debitor gehört anderer Magento-Company): Strict Handling – 412 mit Frage → FE-Bestätigungsdialog → Wiederholung ohne `Prefer`-Header ([03 §5.3](03_service_vertrag.md)).
 5. Ergebnis: Side Effects laden Status, Flags, Zuordnung, Protokoll und Kinder neu; die Listenzeile aktualisiert sich. Danach läuft die Suche der Liste neu (`ObjectPageExt` überschreibt `editFlow.onAfterActionExecution` → List-Report-`ExtensionAPI.refresh()`, D-14): ein reparierter Vorgang verlässt „Fehler“, ein erledigter „Meine Arbeit“, die Zähler ändern sich, ohne dass Start gedrückt wird (FE markiert die Liste im FCL nicht selbst als veraltet, Side Effects können die Entitätsmenge nicht adressieren). Erfolg → Toast „{Schritt}: neuer Status „{Status}““; Fehlerstatus (140/150/160) → Meldungsdialog mit Warnungen; Abbruch (422 `STEP_ABORTED`) → Fehlerdialog, Eintrag im Protokoll.
 6. ETag-Konflikt (412 ohne `Preference-Applied`) → Fehlerdialog „zwischenzeitlich geändert“, danach **Aktualisieren**.
@@ -143,4 +143,4 @@ Kein Formatter: Farben und Icons kommen aus `statusCriticality` / `Statuses.crit
 
 ## 7. Nicht im Umfang Phase 1
 
-Anzeige des GP in S/4, Wertehilfen für Land/Sprache/GP/Vertriebsdaten (Phase 2, B-05), Delta-Ansicht des Original-Payloads, Excel-Export, Varianten (Variantenmanagement bewusst aus), Key-User-Adaption (Phase 3 mit Work Zone).
+Anzeige des GP in S/4, Wertehilfen für Vertriebsdaten (F12; Anrede/Land/Sprache seit F-31, GP seit B-05), Delta-Ansicht des Original-Payloads, Excel-Export, Varianten (Variantenmanagement bewusst aus), Key-User-Adaption (Phase 3 mit Work Zone).

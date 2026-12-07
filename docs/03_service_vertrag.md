@@ -1,6 +1,6 @@
 # 03 – Service-Vertrag (CAP, OData V4)
 
-Dieser Vertrag gilt für Phase 1 (Mock) **und** Phase 2 (Delegation an S/4) unverändert. Änderungen nur nach Abstimmung (siehe CLAUDE.md).
+Dieser Vertrag gilt für Phase 1 (Mock) **und** Phase 2 (Persistenz in HANA Cloud, S/4 nur über `API_BUSINESS_PARTNER`, E-15) unverändert. Änderungen nur nach Abstimmung (siehe CLAUDE.md). Der Eingang aus Magento ist ein eigener Service (`IntakeService`, [10](10_s4_schnittstelle.md) §2) und nicht Teil dieses Vertrags.
 
 - Service: `CustomerMonitorService`, Pfad `/odata/v4/monitor`
 - Sprache der Texte: über `Accept-Language` (CAP `localized`), Fallback EN
@@ -102,6 +102,9 @@ entity Requests : cuid, managed {            // managed: createdAt/By, modifiedA
   processTypeRef       : Association to ProcessTypes  on processTypeRef.code  = processType;
   releaseStateRef      : Association to ReleaseStates on releaseStateRef.code = releaseState;
   releaseReasonRef     : Association to ReleaseReasons on releaseReasonRef.code = releaseReason;   // F-25
+  titleRef             : Association to Titles    on titleRef.code    = title;      // F-31
+  countryRef           : Association to Countries on countryRef.code  = country;    // F-31
+  languageRef          : Association to Languages on languageRef.code = language;   // F-31
   // berechnet on-read, read-only, filter-/sortierbar – F-11 (siehe §8)
   statusGroup          : String(10) = status.group;
   statusCriticality    : Integer    = status.criticality;
@@ -148,6 +151,8 @@ entity ContactPersons : cuid {
   language             : String(2);
   telephone            : String(30);
   email                : String(241);
+  titleRef             : Association to Titles    on titleRef.code    = title;      // F-31
+  languageRef          : Association to Languages on languageRef.code = language;   // F-31
 }
 
 entity ShipToParties : cuid {
@@ -168,6 +173,7 @@ entity ShipToParties : cuid {
   city                 : String(40);
   country              : String(3);
   vatNumber            : String(20);
+  countryRef           : Association to Countries on countryRef.code = country;     // F-31
 }
 
 entity LogEntries {
@@ -193,6 +199,9 @@ entity Statuses     { key code : StatusCode;  text : localized String(60); icon 
 entity StatusGroups  { key code : String(10); text : localized String(60); }   // OPEN|ERROR|REJECTED|DONE – Codeliste für den Filter „Statusgruppe“ (F-11)
 entity ReleaseStates { key code : String(12); text : localized String(60); }   // NOT_RELEASED|NOT_REL|AUTOMATIC|MANUAL – Codeliste für die Kopfanzeige „Freigabe“ (F-11)
 entity ReleaseReasons { key code : String(20); text : localized String(60); }  // Freigabegrund, 9 Codes (§8) – F-25
+entity Titles        { key code : String(4);  text : localized String(60); }   // Anrede (0001 Herr, 0002 Frau, 0003 Firma, 0004 Herr und Frau) – F-31
+entity Countries     { key code : String(3);  text : localized String(60); }   // Land (ISO, Beispielwerte) – F-31
+entity Languages     { key code : String(2);  text : localized String(60); }   // Sprache (2-stelliger ISO-Code wie in S/4, z. B. DE, SV) – F-31
 entity ProcessTypes { key code : ProcessType; text : localized String(60); }
 entity Steps        { key code : StepCode;    text : localized String(60); successStatus : StatusCode; errorStatus : StatusCode; input : StepInput; }
 entity ProcessSteps { key source : String(10); key processType : ProcessType; key status : StatusCode; key step : StepCode; }   // nur Mock, nicht exponiert
@@ -232,7 +241,7 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
     @Common.IsActionCritical @Core.OperationAvailable: ( :in.canConvertToNewCustomer )
     action convertToNewCustomer(in : $self) returns Requests;                                           // CNG_NEW
     @Common.IsActionCritical @Core.OperationAvailable: ( :in.canCompleteManually )
-    action completeManually(in : $self) returns Requests;                                               // MANUAL_OK
+    action completeManually(in : $self, @UI.MultiLineText comment : String(100)) returns Requests;       // MANUAL_OK (comment optional, F-28)
     @Core.OperationAvailable: ( :in.canAssignExistingCustomer )
     action assignExistingCustomer(in : $self, @mandatory businessPartner : String(10)) returns Requests;  // CHNG_OLD
     @Core.OperationAvailable: ( :in.canChangeCustomerAssignment )
@@ -250,6 +259,9 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
   @readonly entity StatusGroups  as projection on db.StatusGroups;   // F-11
   @readonly entity ReleaseStates as projection on db.ReleaseStates;  // F-11
   @readonly entity ReleaseReasons as projection on db.ReleaseReasons; // F-25
+  @readonly entity Titles         as projection on db.Titles;         // F-31
+  @readonly entity Countries      as projection on db.Countries;      // F-31
+  @readonly entity Languages      as projection on db.Languages;      // F-31
   @readonly entity BusinessPartners as projection on db.MockBusinessPartners { key businessPartner, name, customer, hasCustomerRole, magentoCompany }; // B-05, Wertehilfe Geschäftspartner
 
   // Wertehilfen (Distinct-Werte, nur Codes) – F-11
@@ -267,17 +279,17 @@ service CustomerMonitorService @(path: '/odata/v4/monitor') {
 - Read-only-Felder per `@readonly` / `@Core.Computed` annotieren (siehe Kommentare im Modell).
 - Bearbeiten nur, wenn `isEditable = true`: `draftEdit` wird sonst mit 409 `NOT_EDITABLE` abgelehnt (E-11); dieselbe Prüfung läuft bei der Aktivierung. `admin` darf nur bei Prozessart ≠ CR_WE, `shipTo` nur bei CR_WE geändert oder per deep UPDATE angelegt werden (sonst 409 `NOT_EDITABLE` bei der Aktivierung bzw. beim UPDATE).
 - **`isEditable` berücksichtigt die Rolle (entschieden 19.10.2026):** `true` nur bei offenem Status, freigegebenem Vorgang **und** Rolle `MonitorEditor`. Die UI blendet „Bearbeiten“ über `editHidden` (= `!isEditable`, `@UI.UpdateHidden`) ein – kein separater User-Info-Endpunkt.
-- Sichtbarkeit: VKORG aus Benutzerattribut `SalesOrg`, nicht freigegebene Vorgänge nur mit `MonitorReleaser` (Mock: Handler-Filter, 02 §5). Dieselbe Bedingung gilt über `request` für `SalesData`, `ContactPersons`, `ShipToParties` und `LogEntries` – direkt, per Navigation (`Requests(…)/log`) und per `$expand`; zu einem unsichtbaren Vorgang liefern sie 404 bzw. eine leere Menge (F-23).
+- Sichtbarkeit: VKORG aus Benutzerattribut `SalesOrg` (Liste; leer = nichts sichtbar), nicht freigegebene Vorgänge nur mit `MonitorReleaser` – deklarativ per `@restrict … where` in `srv/monitor-service.cds` (02 §5; seit 06.11.2026 statt eines Handler-Filters). Dieselbe Bedingung gilt über den Pfad `request.*` für `SalesData`, `ContactPersons`, `ShipToParties` und `LogEntries` – direkt, per Navigation (`Requests(…)/log`) und per `$expand`; zu einem unsichtbaren Vorgang liefern sie 404 bzw. eine leere Menge (F-23). Schrittaktionen und `draftEdit` lesen den Vorgang über den Service und erben die Regel (unsichtbar = 404).
 - Wertehilfen `SalesOrganizations` / `Sources` (F-11): Distinct-Werte aus `Requests`, nur Codes. `SalesOrganizations` ist deklarativ auf `$user.SalesOrg` eingeschränkt; die `released`-Einschränkung für Nicht-Freigeber gilt hier bewusst nicht (keine Vorgangsdaten).
 
 ## 4. Aktionsverfügbarkeit (`can*`-Flags)
 
-Das Backend liefert je Vorgang und Benutzer ein virtuelles Flag pro Schrittaktion (`canRelease`, `canReject`, …, siehe Tabelle in §5). Fiori Elements bindet die Flags über `Core.OperationAvailable`; die UI rechnet nichts (CLAUDE.md Regel 5). Logik identisch Altsystem `get_functions`:
+Das Backend liefert je Vorgang und Benutzer ein virtuelles Flag pro Schrittaktion (`canRelease`, `canReject`, …, siehe Tabelle in §5). Fiori Elements bindet die Flags über `Core.OperationAvailable`; die UI rechnet nichts (CLAUDE.md Regel 5). Logik wie Altsystem `get_functions`, Abweichung in Punkt 3 (W-01):
 
 0. Ohne Rolle `MonitorEditor` → alle Flags `false`.
 1. Status 8xx/9xx → nur `canReset`.
 2. Nicht freigegeben → nur `canRelease` (nur mit Rolle `MonitorReleaser`), `canReject`.
-3. Status 000 und nicht in Klärung → `canClarify`.
+3. Status 000, 110, 120 oder 130 (offen ohne Fehler) und nicht in Klärung → `canClarify` (F-27; Altsystem nur 000).
 4. Plus alle `ProcessSteps` für (source, processType, status).
 5. Entwürfe und aktive Vorgänge, für die ein Entwurf existiert → alle Flags `false` (Schritte und Bearbeitung schließen sich aus, §6).
 
@@ -317,11 +329,11 @@ Je Schritt eine gebundene Aktion am **aktiven** Vorgang (`Requests(ID=…,IsActi
 | CREATE_WE | `createShipTo()` | `canCreateShipTo` | – | IsActionCritical (E-09) |
 | AP_MODIFY | `modifyContact()` | `canModifyContact` | – | IsActionCritical (E-09) |
 | CNG_NEW | `convertToNewCustomer()` | `canConvertToNewCustomer` | – | IsActionCritical |
-| MANUAL_OK | `completeManually()` | `canCompleteManually` | – | IsActionCritical |
+| MANUAL_OK | `completeManually(comment)` | `canCompleteManually` | `comment` optional, max. 100; steht im Protokolleintrag (F-28) | Parameterdialog (ersetzt die Bestätigung) |
 | CHNG_OLD | `assignExistingCustomer(businessPartner)` | `canAssignExistingCustomer` | `businessPartner` Pflicht, 1–10 Ziffern | Parameterdialog; Rückfrage §5.3 |
 | CNG_DEBI | `changeCustomerAssignment(businessPartner)` | `canChangeCustomerAssignment` | `businessPartner` Pflicht, 1–10 Ziffern | Parameterdialog; Rückfrage §5.3 |
 
-Aktionen auf einem Entwurf (`IsActiveEntity=false`) → 400 `STEP_NOT_ALLOWED`; auf einem aktiven Vorgang mit vorhandenem Entwurf → 409 `DRAFT_ALREADY_EXISTS`. Phase 2: jede Aktion ruft `execute_function(step, …)` in S/4 (02 §6).
+Aktionen auf einem Entwurf (`IsActiveEntity=false`) → 400 `STEP_NOT_ALLOWED`; auf einem aktiven Vorgang mit vorhandenem Entwurf → 409 `DRAFT_ALREADY_EXISTS`. Phase 2: die Schrittlogik läuft in CAP; nur `createCustomer`, `createShipTo` und `modifyContact` rufen zusätzlich die Geschäftspartner-API des Backends ([10](10_s4_schnittstelle.md) §3), nicht erreichbar → 503 `BACKEND_UNAVAILABLE`.
 
 ### 5.1 Ergebnisse
 
@@ -355,6 +367,7 @@ Siehe [01_fachkonzept.md §6](01_fachkonzept.md#6-schritte). Zusätzlich im Mock
 
 - **CNG_NEW** führt die Freigabeprüfung erneut aus (07 R-02). Ergebnis kann `released = false` sein; `releaseReason` und `releaseLimit` werden mit dem Ergebnis der Prüfung überschrieben (F-25).
 - **RELEASE** setzt `released = true`, `releaseProcedure = MANUAL`, `releaseReason = MANUAL`, `releasedBy/At`; `releaseLimit` bleibt unverändert (zeigt weiter das Limit, das die manuelle Freigabe erforderte). Eine Änderung nur von `releaseReason` zählt nicht als Zustandsänderung für `waitingSince`.
+- **RESET** setzt zusätzlich `inClarification = false` und `clarificationComment = null`; danach ist `canClarify` wieder möglich (F-27, W-01).
 - **CHNG_OLD** prüft wie CNG_DEBI die bestehende Magento-Zuordnung (07 R-06).
 - Jeder Schritt schreibt mindestens einen Logeintrag und aktualisiert `modifiedAt/By`.
 - Jeder Schritt, der Status, Klärung oder Freigabe ändert (`status_code`, `inClarification`, `released`), setzt `waitingSince` auf den Ausführungszeitpunkt (= neues `modifiedAt`). Ein Schritt ohne Zustandsänderung (z. B. CREATE 150 → 150 bei erneutem Fehler) und die Draft-Aktivierung lassen `waitingSince` unverändert (F-24).
@@ -371,11 +384,11 @@ Siehe [01_fachkonzept.md §6](01_fachkonzept.md#6-schritte). Zusätzlich im Mock
 
 ## 7. Mock-Verhalten (Phase 1)
 
-Implementiert in `srv/monitor-service.js` + `srv/lib/status-machine.js`; der Service erreicht das führende System nur über die Backend-Schnittstelle `srv/backend/` (B-04: `loadCustomizing`, `executeStep`, `saveChanges`; Phase 1 `mock.js`, Auswahl über `cds.requires.backend.kind`).
+Implementiert in `srv/monitor-service.js` + `srv/lib/status-machine.js`; der Service erreicht die Schrittlogik nur über die Backend-Schnittstelle `srv/backend/` (B-04: `loadCustomizing`, `executeStep`, `saveChanges`; Phase 1 `mock.js`, Auswahl über `cds.requires.backend.kind`). Mit E-15 wird diese Mock-Logik die Produktivlogik (B-02); nur die Stammdatenanlage kommt als Adapter auf `API_BUSINESS_PARTNER` hinzu (B-03).
 
-Das Customizing (`ProcessSteps`, `ApprovalRules`, `Steps` je Sprache) liest der Service einmal und hält es im Speicher; Änderungen an den CSVs wirken erst nach einem Neustart (Phase 2: Cache des S/4-Customizings mit Invalidierung, B-03).
+Das Customizing (`ProcessSteps`, `ApprovalRules`, `Steps` je Sprache) liest der Service einmal und hält es im Speicher; Änderungen an den CSVs wirken erst nach einem Neustart (Phase 2: Tabellen in HANA je `backendSystem`, Pflege-App, Cache mit Invalidierung beim Sichern, B-06).
 
-**Testdaten** (`db/data/*.csv`): mindestens ein Vorgang je Kombination
+**Testdaten** (`test/data/*.csv`, nur Development-Profil; Customizing in `db/data`): mindestens ein Vorgang je Kombination
 
 | # | processType | status | Besonderheit |
 |---|---|---|---|
@@ -400,7 +413,7 @@ Das Customizing (`ProcessSteps`, `ApprovalRules`, `Steps` je Sprache) liest der 
 | 19 | CR_AP | 000 | VKORG 7050, **nicht** freigegeben |
 | 20 | CR_WE | 010 | VKORG 0001, freigegeben, Adresse in Auftrag verwendet |
 | 21 | CR_WE | 999 | Warenempfänger 4200021 angelegt (RESET → 010) |
-| 22 | CR_DEB | 998 | manuell erledigt |
+| 22 | CR_DEB | 998 | manuell erledigt, ohne Debitor (RESET → CR_DEB/120, R-17) |
 | 23 | CH_DEB | 899 | abgelehnt, mit Debitor (RESET → CH_DEB/000) |
 | 24 | CR_DEB | 999 | Debitor angelegt (RESET → CH_DEB/000) |
 | 25 | CH_AP | 997 | VKORG 2000 |
@@ -432,7 +445,7 @@ Customizing-CSV = Kopie der Systemtabellen (Stand 19.10.2026, siehe 01).
 
 Customizing-Währung = EUR; `releaseLimit` wird in der Währung des Vorgangs (`currency`) angezeigt. Phase 2 muss die Regelwährung mitführen.
 
-**Mock-Stammdaten** (`db/data/hydac.custmon-MockBusinessPartners.csv`, nicht exponiert): BP-Nummer, Debitor, `hasCustomerRole`, `crmNumber`, `magentoCompany` – für BP-Prüfungen.
+**Mock-Stammdaten** (`test/data/hydac.custmon-MockBusinessPartners.csv`, nicht exponiert): BP-Nummer, Debitor, `hasCustomerRole`, `crmNumber`, `magentoCompany` – für BP-Prüfungen.
 Wichtige BPs für Schritte mit BP-Eingabe: `1000030` (Debitor 4000030, frei → keine Rückfrage), `1000002` (Debitor 4000002, Magento-Company 999 → `CONFIRM_REQUIRED`), `1000003` / `1000031` (keine Debitorrolle → `BP_NOT_CUSTOMER`), jede andere Nummer → `BP_NOT_FOUND`.
 
 **Simulation:**
@@ -444,7 +457,7 @@ Wichtige BPs für Schritte mit BP-Eingabe: `1000030` (Debitor 4000030, frei → 
 - Meldungstexte (Fehler, `sap-messages`, Protokoll) aus `_i18n/messages*.properties` (EN/DE), Sprache aus `Accept-Language`.
 - `STEP_ABORTED` schreibt den Protokolleintrag (Typ `A`) in einer eigenen Transaktion nach dem Rollback.
 - Profil `opa` (`npm run start:test`): Auth `dummy` (privilegierter Benutzer, alle Rollen, alle VKORG) für Headless-Browsertests.
-- Entwürfe liegen in Phase 1 in der In-Memory-Datenbank und gehen bei jedem Neustart von `cds watch` verloren; ab Phase 2 ist eine persistente Datenbank (HANA Cloud) erforderlich (02 §2, E-14).
+- Entwürfe liegen in Phase 1 in der In-Memory-Datenbank und gehen bei jedem Neustart von `cds watch` verloren; ab Phase 2 ist HANA Cloud die persistente, führende Datenbank für Entwürfe und Vorgänge (02 §2, E-15).
 - Mock-User für Sperrtests: `carol` (MonitorViewer + MonitorEditor, VKORG 0001/2000/7050).
 
 ## 8. Codelisten, Texte, Kritikalität (F-11, siehe [09](09_migration_fiori_elements.md) §4.5)
@@ -468,11 +481,14 @@ Fiori Elements leitet Farben/Icons aus Kritikalitätswerten (`UI.CriticalityType
 | `Requests.nextStep` | Statusmaschine (virtuell, beim Lesen und in der Aktionsantwort berechnet, §4.1) | Schrittcode nach W-1 oder `null` (W-2); `@UI.Hidden`; `$filter`/`$orderby` → 400 |
 | `Requests.nextStepText` | `nextStep` + `Steps.text` (virtuell) | lokalisierter Schritttext je `Accept-Language`, `null` ohne Empfehlung; `@UI.HiddenFilter`; `$filter`/`$orderby` → 400 |
 | `Requests.processTypeRef` | unmanaged Assoziation auf `ProcessTypes` | Text der Prozessart (`$expand=processTypeRef`), `processType` bleibt Enum |
+| `titleRef`, `countryRef`, `languageRef` an `Requests`, `ContactPersons` (Anrede, Sprache), `ShipToParties` (Land) | unmanaged Assoziationen auf `Titles`, `Countries`, `Languages` (F-31, W-09) | Text zum Schlüssel (`$expand=titleRef`), auch im Entwurf; die Felder bleiben `String` und editierbar, ein unbekannter Schlüssel wird gespeichert und ohne Text angezeigt (keine Integritätsprüfung) |
 | `LogEntries.criticality` | `messageType` (on-read) | S 3, W 2, E/A 1, I 5 |
 
 Alle Elemente sind read-only; Texte folgen `Accept-Language` wie bei den übrigen Codelisten.
 
-**Sprachabdeckung (Phase 1):** Feldbezeichner (`_i18n/i18n*`), Meldungen und `waitingText` (`_i18n/messages*`) sowie die Codelisten `ProcessTypes`, `StatusGroups`, `ReleaseStates` und `ReleaseReasons` gibt es nur in EN und DE. `Statuses` ist zusätzlich in FR/IT, `Steps` in FR/IT/NL/SV gepflegt (übernommen aus dem Customizing). Für jede andere Sprache fällt jeder Text einzeln auf EN zurück; eine Antwort mit `Accept-Language: fr` mischt daher z. B. einen französischen `nextStepText` mit englischem `waitingText` und englischem `releaseReason`-Text. Das ist bekannt: die App ist zweisprachig EN/DE angelegt (CLAUDE.md Regel 4); weitere Sprachen sind ein Backlog-Thema.
+**Sprachabdeckung (Phase 1):** Feldbezeichner (`_i18n/i18n*`), Meldungen und `waitingText` (`_i18n/messages*`) sowie die Codelisten `ProcessTypes`, `StatusGroups`, `ReleaseStates`, `ReleaseReasons`, `Titles`, `Countries` und `Languages` gibt es nur in EN und DE. `Statuses` ist zusätzlich in FR/IT, `Steps` in FR/IT/NL/SV gepflegt (übernommen aus dem Customizing). Für jede andere Sprache fällt jeder Text einzeln auf EN zurück; eine Antwort mit `Accept-Language: fr` mischt daher z. B. einen französischen `nextStepText` mit englischem `waitingText` und englischem `releaseReason`-Text. Das ist bekannt: die App ist zweisprachig EN/DE angelegt (CLAUDE.md Regel 4); weitere Sprachen sind ein Backlog-Thema.
+
+**Anrede, Land, Sprache (F-31, W-09):** Phase 1 mit Beispielwerten in `db/data` (alle Schlüssel der Testdaten plus gängige Werte). Phase 2: die Werte je Backend-System kommen aus HANA-Codelisten, die mit B-06 gepflegt werden – nicht zur Laufzeit aus S/4. Die Codelisten der Vertriebsdaten (Kundengruppe, Verkaufsbüro, Verkäufergruppe, Verkaufsbezirk …) folgen, sobald HYDAC die Werte liefert (F12).
 
 **Freigabegründe (`ReleaseReasons`, W-7)** – je ein Code pro Zweig der Freigabeprüfung (01 §4) plus manuelle Freigabe:
 
@@ -495,9 +511,10 @@ Alle Elemente sind read-only; Texte folgen `Accept-Language` wie bei den übrige
 | Feldbezeichner (`Common.Label`) aller Elemente und Aktionsparameter | `@title: '{i18n>field.*}'` / `'{i18n>param.*}'` | `_i18n/i18n.properties` (EN), `_i18n/i18n_de.properties`; `$metadata` folgt `Accept-Language` |
 | Aktionsbezeichner | `{i18n>action.*}` (Layout-Annotation in der App referenziert sie) | dieselben Bundles |
 | Status-/Statusgruppen-/Prozessart-/Freigabetext | `Common.Text` + `TextArrangement #TextOnly` auf `status_code`, `statusGroup`, `processType`, `releaseState`, `releaseReason` | `Statuses.text`, `StatusGroups.text` (über `status/groupRef`, unmanaged Assoziation `Statuses.groupRef`), `ProcessTypes.text` (über `processTypeRef`), `ReleaseStates.text` (über `releaseStateRef`), `ReleaseReasons.text` (über `releaseReasonRef`) |
-| Wertehilfen mit festen Werten | `Common.ValueListWithFixedValues` + `Common.ValueList` auf `status_code`, `processType`, `statusGroup`, `releaseReason` | `Statuses`, `ProcessTypes`, `StatusGroups`, `ReleaseReasons` |
+| Anrede-/Land-/Sprachtext | `Common.Text` + `TextArrangement #TextFirst` („Firma (0003)“) auf `title`, `country`, `language` (Vorgang), `title`, `language` (Ansprechpartner), `country` (Warenempfänger) | `Titles.text`, `Countries.text`, `Languages.text` (über `titleRef`, `countryRef`, `languageRef`) – F-31 |
+| Wertehilfen mit festen Werten | `Common.ValueListWithFixedValues` + `Common.ValueList` auf `status_code`, `processType`, `statusGroup`, `releaseReason`, `title`, `country`, `language` | `Statuses`, `ProcessTypes`, `StatusGroups`, `ReleaseReasons`, `Titles`, `Countries`, `Languages` |
 | Wertehilfen VKORG / Quelle | `Common.ValueList` auf `salesOrganization`, `source` | `SalesOrganizations`, `Sources` (§3) |
-| Wertehilfe Geschäftspartner (B-05) | `Common.ValueList` auf dem Parameter `businessPartner` von `assignExistingCustomer` und `changeCustomerAssignment` (InOut `businessPartner`, Anzeige Name, Debitor, Debitorrolle, Magento-Company); `BusinessPartners` mit `@cds.search` auf Nummer, Name, Debitor | `BusinessPartners` (Phase 1: Mock-BPs; Phase 2: S/4-Geschäftspartner über Replik oder Remote-Service, gleiche Elemente). Alle Benutzer dürfen lesen (Stammdaten, keine VKORG-Einschränkung); Prüfung der Eingabe bleibt im Schritt (`BP_NOT_FOUND`, `BP_NOT_CUSTOMER`) |
+| Wertehilfe Geschäftspartner (B-05) | `Common.ValueList` auf dem Parameter `businessPartner` von `assignExistingCustomer` und `changeCustomerAssignment` (InOut `businessPartner`, Anzeige Name, Debitor, Debitorrolle, Magento-Company); `BusinessPartners` mit `@cds.search` auf Nummer, Name, Debitor | `BusinessPartners` (Phase 1: Mock-BPs; Phase 2: Abfrage über `API_BUSINESS_PARTNER` des Backends des Vorgangs plus lokale Magento-Zuordnung, gleiche Elemente, [10](10_s4_schnittstelle.md) §3.1). Alle Benutzer dürfen lesen (Stammdaten, keine VKORG-Einschränkung); Prüfung der Eingabe bleibt im Schritt (`BP_NOT_FOUND`, `BP_NOT_CUSTOMER`) |
 | Volltextsuche | `@cds.search: { name, name2, magentoCompany }` | `$search` der Liste |
 | Hilfsfelder | `@UI.Hidden` auf `statusCriticality`, `rowCriticality`, `releaseCriticality`, `editHidden`, `LogEntries.criticality` | nur für Kritikalität/Sichtbarkeit, nicht als Feld sichtbar |
 

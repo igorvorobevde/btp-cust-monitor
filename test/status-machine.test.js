@@ -57,6 +57,16 @@ describe("availableStepCodes", () => {
 		expect(sm.availableStepCodes(request({ inClarification: true }), processSteps, editor)).not.toContain("CLARIFY");
 	});
 
+	test("CLARIFY in all open statuses without error (000, 110, 120, 130), not in 010/140/150/160 (F-27)", () => {
+		for (const status_code of ["110", "120", "130"]) {
+			expect(sm.availableStepCodes(request({ status_code }), processSteps, editor)).toContain("CLARIFY");
+			expect(sm.availableStepCodes(request({ status_code, inClarification: true }), processSteps, editor)).not.toContain("CLARIFY");
+		}
+		for (const status_code of ["010", "140", "150", "160"]) {
+			expect(sm.availableStepCodes(request({ status_code }), processSteps, editor)).not.toContain("CLARIFY");
+		}
+	});
+
 	test("viewer gets no steps", () => {
 		expect(sm.availableStepCodes(request(), processSteps, { isEditor: false, isReleaser: false })).toEqual([]);
 	});
@@ -113,21 +123,44 @@ describe("executeStep", () => {
 		expect(result.requestChanges).toMatchObject({ customer: "41000001", businessPartner: "11000001", status_code: "999" });
 	});
 
+	const unclarified = { inClarification: false, clarificationComment: null };
+
+	test("RESET clears the clarification; CLARIFY is offered again (F-27)", () => {
+		const closed = request({ processType: "CH_DEB", status_code: "899", customer: "4711", inClarification: true, clarificationComment: "x" });
+		const rc = sm.executeStep("RESET", closed, {}, ctx()).requestChanges;
+		expect(rc).toMatchObject({ status_code: "000", ...unclarified });
+		expect(sm.availableStepCodes({ ...closed, ...rc }, processSteps, editor)).toContain("CLARIFY");
+	});
+
 	test("RESET of rejected CR_DEB without customer → CR_DEB/120", () => {
 		const result = sm.executeStep("RESET", request({ status_code: "899", customer: null }), {}, ctx());
-		expect(result.requestChanges).toEqual({ processType: "CR_DEB", status_code: "120", waitingSince: "2026-10-19T10:00:00.000Z" });
+		expect(result.requestChanges).toEqual({ processType: "CR_DEB", status_code: "120", ...unclarified, waitingSince: "2026-10-19T10:00:00.000Z" });
 	});
 
 	test("RESET of completed CR_DEB → CH_DEB/000, CR_WE → 010", () => {
 		expect(sm.executeStep("RESET", request({ status_code: "999", customer: "4711" }), {}, ctx()).requestChanges)
-			.toEqual({ processType: "CH_DEB", status_code: "000", waitingSince: "2026-10-19T10:00:00.000Z" });
+			.toEqual({ processType: "CH_DEB", status_code: "000", ...unclarified, waitingSince: "2026-10-19T10:00:00.000Z" });
 		expect(sm.executeStep("RESET", request({ processType: "CR_WE", status_code: "999" }), {}, ctx()).requestChanges)
-			.toEqual({ status_code: "010", waitingSince: "2026-10-19T10:00:00.000Z" });
+			.toEqual({ status_code: "010", ...unclarified, waitingSince: "2026-10-19T10:00:00.000Z" });
+	});
+
+	test("RESET of a CR_DEB without Debitor → CR_DEB/120, whether rejected or manually completed (R-17)", () => {
+		for (const status_code of ["899", "998"]) {
+			expect(sm.executeStep("RESET", request({ status_code, customer: null }), {}, ctx()).requestChanges)
+				.toEqual({ processType: "CR_DEB", status_code: "120", ...unclarified, waitingSince: "2026-10-19T10:00:00.000Z" });
+		}
 	});
 
 	test("CNG_NEW re-checks release (R-02)", () => {
 		const result = sm.executeStep("CNG_NEW", request({ processType: "CH_DEB", salesOrganization: "0001", orderVolume: 9000 }), {}, ctx());
-		expect(result.requestChanges).toMatchObject({ processType: "CR_DEB", status_code: "120", released: false });
+		expect(result.requestChanges).toMatchObject({ processType: "CR_DEB", status_code: "120", released: false, releasedBy: null, releasedAt: null });
+	});
+
+	test("CNG_NEW with automatic release stamps SYSTEM/now, not the earlier decision", () => {
+		const earlier = request({ processType: "CH_DEB", salesOrganization: "0001", orderVolume: 100, released: true, releaseProcedure: "NOT_REL",
+			releasedBy: "SYSTEM", releasedAt: "2026-10-15T08:00:00.000Z" });
+		const result = sm.executeStep("CNG_NEW", earlier, {}, ctx());
+		expect(result.requestChanges).toMatchObject({ released: true, releaseProcedure: "AUTOMATIC", releasedBy: "SYSTEM", releasedAt: "2026-10-19T10:00:00.000Z" });
 	});
 
 	test("CNG_DEBI: BP checks and CONFIRM_REQUIRED (R-06)", () => {

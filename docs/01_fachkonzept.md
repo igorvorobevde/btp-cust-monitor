@@ -10,6 +10,8 @@ Dieses Dokument beschreibt **was** der Monitor fachlich tut. Die BTP-Lösung üb
 
 Magento sendet Registrierungen von Firmen, neue Shop-Benutzer und neue Lieferadressen an S/4HANA (`ZEC_CUSTOMER_CREATE_SRV`). S/4 legt daraus **keine Stammdaten direkt** an, sondern einen **Vorgang** (Tabelle `ZEC_CUSTOMER`). Der Innendienst prüft und vervollständigt den Vorgang im Monitor und löst über **Schritte** die Anlage bzw. Zuordnung von Geschäftspartner, Debitor, Ansprechpartner oder Warenempfänger aus. Ergebnisse werden per OData-Notification an Magento gemeldet.
 
+*Zielarchitektur (E-15, [02](02_architektur.md)):* dieselbe Fachlogik, aber der Vorgang entsteht und lebt auf BTP (HANA Cloud). Magento sendet an den CAP-Service, die Schritte rufen für die Stammdaten die Standard-API `API_BUSINESS_PARTNER` des jeweiligen S/4-Systems, und die Notifications sendet der CAP-Service nach dem Commit. Die Abschnitte 6.4 und 9 beschreiben das Altsystem; die Abbildung auf die Standard-API steht in [10](10_s4_schnittstelle.md) §3–§4.
+
 ## 2. Begriffe
 
 | Begriff | Bedeutung |
@@ -109,7 +111,7 @@ Texte gepflegt in DE, EN, FR, IT (`ZEC_CUST_STATUST`).
 | `CNG_NEW` | Umwandeln in Neukunde | 120 | – | Bestätigung |
 | `CREATE` | Debitor und Admin anlegen | 999 | 150 | – |
 | `CREATE_WE` | Warenempfänger anlegen | 999 | 160 | – |
-| `MANUAL_OK` | Manuell erledigt | 998 | – | Bestätigung |
+| `MANUAL_OK` | Manuell erledigt | 998 | – | Kommentar (optional, max. 100 Zeichen; neu, W-03 in [13](13_workshop_anforderungen.md)) |
 | `REJECT` | Anfrage ablehnen | 899 | – | Ablehnungsgrund (Pflicht, max. 100 Zeichen) |
 
 „Fehler → –“: Bei Fehler/Abbruch keine Statusänderung.
@@ -132,9 +134,9 @@ Werden zusätzlich zu 6.2 angeboten (Reihenfolge der Prüfung):
 
 | Funktion | Angeboten wenn | Wirkung |
 |---|---|---|
-| `RESET` – Erneut bearbeiten | Status 8xx/9xx (dann **nur** RESET) | Mappings löschen; `CR_DEB` → `CH_DEB`/000; `CR_WE` → 010; sonst 000. Sonderfall: abgelehnter `CR_DEB` ohne Debitor → `CR_DEB`/120 |
+| `RESET` – Erneut bearbeiten | Status 8xx/9xx (dann **nur** RESET) | Mappings löschen; `CR_DEB` → `CH_DEB`/000; `CR_WE` → 010; sonst 000. Sonderfall: `CR_DEB` **ohne Debitor** → `CR_DEB`/120 (Altsystem nur bei abgelehnten; die Neuentwicklung auch bei manuell erledigten, R-17 in [07](07_anforderungen_aus_altsystem.md)). **Abweichung vom Altsystem:** löscht Klärungskennzeichen und -kommentar, damit „In Klärung“ wieder angeboten wird (W-01 in [13](13_workshop_anforderungen.md)) |
 | `RELEASE` – Freigeben | nicht freigegeben (dann **nur** RELEASE + REJECT) | Bestätigung; freigegeben mit `RELPROC = MANUAL` |
-| `CLARIFY` – In Klärung | Status 000 und noch nicht in Klärung | Pflichtkommentar; Kennzeichen setzen; Status bleibt |
+| `CLARIFY` – In Klärung | offener Status ohne Fehler (000, 110, 120, 130) und noch nicht in Klärung – **Abweichung vom Altsystem** (dort nur 000), W-01 in [13](13_workshop_anforderungen.md) | Pflichtkommentar; Kennzeichen setzen; Status bleibt |
 
 ### 6.4 Verarbeitung je Schritt
 
@@ -146,7 +148,7 @@ Werden zusätzlich zu 6.2 angeboten (Reihenfolge der Prüfung):
 | CHNG_OLD | BP-Nummer erfassen → Debitor ermitteln → Prozessart `CH_DEB`. | – |
 | CNG_DEBI | BP-Nummer erfassen; Rückfrage, wenn Debitor bereits einer anderen Magento-Company zugeordnet; Prozessart `CH_DEB`; Ansprechpartnernummer zurücksetzen. | – |
 | CNG_NEW | Debitor, BP, Ansprechpartnernummer leeren; Prozessart `CR_DEB`; Defaultwerte setzen. | – |
-| MANUAL_OK | nur Statuswechsel. | – |
+| MANUAL_OK | nur Statuswechsel; Kommentar (falls erfasst) im Protokolleintrag. Kein S/4-Aufruf. | – |
 | REJECT | Ablehnungsgrund erfassen. | Ablehnung (Company, Customer, Grund) |
 
 **Prozessartwechsel:** CHNG_OLD und CNG_DEBI → `CH_DEB`, CNG_NEW → `CR_DEB`. Danach gelten die Schritte der neuen Prozessart.
@@ -161,9 +163,9 @@ Werden zusätzlich zu 6.2 angeboten (Reihenfolge der Prüfung):
 
 ## 7. Bearbeitung der Daten
 
-- Bearbeitbar: Hauptdaten, Admin/Ansprechpartner, Vertriebsdaten, Warenempfänger (nur `CR_WE`).
+- Bearbeitbar: Hauptdaten (nicht bei `CR_WE`), Admin/Ansprechpartner, Vertriebsdaten, Warenempfänger (nur `CR_WE`).
 - Speichern protokolliert jede Feldänderung (Feld, alter Wert, neuer Wert).
-- Admin-Block nicht bei `CR_WE`, Warenempfänger-Block nur bei `CR_WE`.
+- Hauptdaten- und Admin-Block nicht bei `CR_WE` (Hauptdaten: Abweichung vom Altsystem, W-08 in [13](13_workshop_anforderungen.md)), Warenempfänger-Block nur bei `CR_WE`.
 
 ## 8. Protokoll
 
@@ -178,7 +180,7 @@ Typische Einträge: Eingang (006; 008 bei CR_DEB; 048 bei CH_AP), Freigabeergebn
 | REJECT | `ZEC_CUSTOMER_CREATE_SRV` / `RejectCusomterSet` (Schreibweise ist Vertragsbestandteil) | Magento-Company, Magento-Customer, Grund |
 | Debitorpflege mit Partnerrolle ZO (BAdI) | wie Kunde | Debitornummer |
 
-Notifications bleiben in Phase 1–2 Aufgabe von S/4. Die BTP-Lösung löst sie **nicht** selbst aus.
+Phase 1 sendet keine Notifications. Ab Phase 2 sendet sie der CAP-Service selbst (E-17: Outbox, Versand nach Commit, Ergebnis im Protokoll) an dieselben Magento-Ziele mit denselben Inhalten; S/4 ist nicht mehr beteiligt. Die Notification bei Debitorpflege mit Partnerrolle ZO (BAdI) ist nicht Teil des Monitors ([10](10_s4_schnittstelle.md) §4).
 
 ## 10. Berechtigungen (Alt)
 

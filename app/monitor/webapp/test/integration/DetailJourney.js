@@ -9,23 +9,28 @@ sap.ui.define(["sap/ui/test/opaQunit"], function (opaTest) {
 		run: function () {
 			QUnit.module("F-17 Object Page");
 
-			opaTest("deep link opens #20 (CR_WE) with the ship-to section and without the contact section", function (Given, When, Then) {
+			opaTest("deep link opens #20 (CR_WE) with the ship-to section and without the main data and contact sections", function (Given, When, Then) {
 				Given.iStartMyApp(active(20));
 				Then.onTheDetail.iSeeThisPage();
 				Then.onTheDetail.onHeader().iCheckTitle("Vogel Antriebe GmbH");
 				Then.onTheDetail.onHeader().iCheckDataPoint("Next Step", "Create Ship-To Party");
 				Then.onTheDetail.iSeeSectionWithTitle("Ship-To Party");
 				Then.onTheDetail.iDoNotSeeSectionWithTitle("Contact Person");
+				Then.onTheDetail.iDoNotSeeSectionWithTitle("Main Data"); // F-30
+				Then.onTheDetail.iSeeSectionWithTitle("Sales Data");
+				Then.onTheDetail.iSeeSectionWithTitle("Assignment");
 				When.onTheDetail.iGoToSection("Log"); // sections load lazily – scroll the log table into view first
 				Then.onTheDetail.iSeeTheLogNewestFirst();
 				Then.iTeardownMyApp();
 			});
 
-			opaTest("#13 shows the clarification strip, contact section visible", function (Given, When, Then) {
+			opaTest("#13 shows the clarification strip, contact section visible, Anrede as text and key", function (Given, When, Then) {
 				Given.iStartMyApp(active(13));
 				Then.onTheDetail.iSeeThisPage();
 				Then.onTheDetail.iSeeTheClarificationStrip("In Klärung");
 				Then.onTheDetail.iSeeSectionWithTitle("Contact Person");
+				Then.onTheDetail.iSeeSectionWithTitle("Main Data");
+				Then.onTheDetail.onForm({ section: "MainSection", fieldGroup: "MainName" }).iCheckField({ property: "title" }, "Company (0003)"); // F-31: text and key
 				Then.onTheDetail.iDoNotSeeSectionWithTitle("Ship-To Party");
 				Then.iTeardownMyApp();
 			});
